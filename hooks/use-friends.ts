@@ -23,16 +23,29 @@ export interface Friend {
 
 export interface FriendRecap {
   friend: Friend;
-  photos: Array<{
+  photos: {
     name: string;
     url: string;
-  }>;
+    created_at?: string;
+  }[];
   photoCount: number;
 }
 
 export function useFriends(userId: string | undefined) {
   // #region agent log
-  fetch('http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'use-friends.ts:33',message:'useFriends hook called',data:{userId:userId||'none'},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'E'})}).catch(()=>{});
+  fetch("http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      location: "use-friends.ts:33",
+      message: "useFriends hook called",
+      data: { userId: userId || "none" },
+      timestamp: Date.now(),
+      sessionId: "debug-session",
+      runId: "run1",
+      hypothesisId: "E",
+    }),
+  }).catch(() => {});
   // #endregion
   const [friends, setFriends] = useState<Friend[]>([]);
   const [pendingRequests, setPendingRequests] = useState<FriendRequest[]>([]);
@@ -90,7 +103,22 @@ export function useFriends(userId: string | undefined) {
       ];
 
       // #region agent log
-      fetch('http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'use-friends.ts:89',message:'setFriends called',data:{friendsCount:allFriends.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'D'})}).catch(()=>{});
+      fetch(
+        "http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            location: "use-friends.ts:89",
+            message: "setFriends called",
+            data: { friendsCount: allFriends.length },
+            timestamp: Date.now(),
+            sessionId: "debug-session",
+            runId: "run1",
+            hypothesisId: "D",
+          }),
+        }
+      ).catch(() => {});
       // #endregion
       setFriends(allFriends);
     } catch (err) {
@@ -199,7 +227,9 @@ export function useFriends(userId: string | undefined) {
   };
 
   // Accept friend request
-  const acceptFriendRequest = async (friendshipId: string): Promise<boolean> => {
+  const acceptFriendRequest = async (
+    friendshipId: string
+  ): Promise<boolean> => {
     try {
       const { error } = await supabase
         .from("friendships")
@@ -221,7 +251,9 @@ export function useFriends(userId: string | undefined) {
   };
 
   // Reject friend request
-  const rejectFriendRequest = async (friendshipId: string): Promise<boolean> => {
+  const rejectFriendRequest = async (
+    friendshipId: string
+  ): Promise<boolean> => {
     try {
       const { error } = await supabase
         .from("friendships")
@@ -266,24 +298,28 @@ export function useFriends(userId: string | undefined) {
     }
   };
 
-  // Get friends' recaps (photos)
+  // Get friends' recaps (photos) for current month
   const getFriendsRecaps = useCallback(async (): Promise<FriendRecap[]> => {
-    // #region agent log
-    fetch('http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'use-friends.ts:264',message:'getFriendsRecaps called',data:{friendsCount:friends.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
-    // #endregion
     if (!friends.length) return [];
 
     try {
+      // Get current month and year
+      const now = new Date();
+      const month = now.getMonth() + 1; // 1-12
+      const year = now.getFullYear();
+
       const recaps = await Promise.all(
         friends.map(async (friend) => {
-          const { data: photos, error } = await supabase.storage
-            .from("photos")
-            .list(friend.friend_id, {
-              sortBy: { column: "created_at", order: "desc" },
-            });
+          // Find recap for current month
+          const { data: recap, error: recapError } = await supabase
+            .from("recaps")
+            .select("id")
+            .eq("user_id", friend.friend_id)
+            .eq("month", month)
+            .eq("year", year)
+            .single();
 
-          if (error) {
-            console.error(`Error fetching photos for ${friend.friend_id}:`, error);
+          if (recapError || !recap) {
             return {
               friend,
               photos: [],
@@ -291,37 +327,64 @@ export function useFriends(userId: string | undefined) {
             };
           }
 
-          const filteredPhotosPromises = (photos || [])
-            .filter((p) => p.name !== ".emptyFolderPlaceholder")
-            .map(async (p) => {
-              const { data: signedUrlData, error: urlError } = await supabase.storage
-                .from("photos")
-                .createSignedUrl(`${friend.friend_id}/${p.name}`, 60 * 60 * 24 * 7); // 7 days
+          // Get all photos for this recap from database
+          const { data: photosData, error: photosError } = await supabase
+            .from("photos")
+            .select("storage_path, created_at")
+            .eq("recap_id", recap.id)
+            .order("created_at", { ascending: false });
+
+          if (photosError || !photosData || photosData.length === 0) {
+            return {
+              friend,
+              photos: [],
+              photoCount: 0,
+            };
+          }
+
+          // Get signed URLs for each photo
+          const photoPromises = photosData.map(
+            async (
+              photo
+            ): Promise<{
+              name: string;
+              url: string;
+              created_at?: string;
+            } | null> => {
+              const { data: signedUrlData, error: urlError } =
+                await supabase.storage
+                  .from("photos")
+                  .createSignedUrl(photo.storage_path, 60 * 60 * 24 * 7); // 7 days
 
               if (urlError) {
                 console.error("Error creating signed URL:", urlError);
                 return null;
               }
 
-              return {
-                name: p.name,
-                url: signedUrlData.signedUrl,
-              };
-            });
+              const fileName = photo.storage_path.split("/").pop() || "";
 
-          const filteredPhotos = (await Promise.all(filteredPhotosPromises)).filter(
-            (p): p is { name: string; url: string } => p !== null
+              return {
+                name: fileName,
+                url: signedUrlData.signedUrl,
+                created_at: photo.created_at || undefined,
+              };
+            }
+          );
+
+          const photos = (await Promise.all(photoPromises)).filter(
+            (p): p is { name: string; url: string; created_at?: string } =>
+              p !== null
           );
 
           return {
             friend,
-            photos: filteredPhotos,
-            photoCount: filteredPhotos.length,
+            photos,
+            photoCount: photos.length,
           };
         })
       );
 
-      return recaps.filter((r) => r.photoCount > 0);
+      return recaps.filter((r) => r.photoCount > 0) as FriendRecap[];
     } catch (err) {
       console.error("Error:", err);
       return [];
@@ -347,11 +410,27 @@ export function useFriends(userId: string | undefined) {
   // Initial fetch
   useEffect(() => {
     // #region agent log
-    fetch('http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'use-friends.ts:333',message:'Initial fetch useEffect triggered',data:{hasUserId:!!userId,friendsCount:friends.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
+    fetch("http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        location: "use-friends.ts:333",
+        message: "Initial fetch useEffect triggered",
+        data: { hasUserId: !!userId, friendsCount: friends.length },
+        timestamp: Date.now(),
+        sessionId: "debug-session",
+        runId: "run1",
+        hypothesisId: "C",
+      }),
+    }).catch(() => {});
     // #endregion
     const fetchAll = async () => {
       setLoading(true);
-      await Promise.all([fetchFriends(), fetchPendingRequests(), fetchSentRequests()]);
+      await Promise.all([
+        fetchFriends(),
+        fetchPendingRequests(),
+        fetchSentRequests(),
+      ]);
       setLoading(false);
     };
 
@@ -374,8 +453,11 @@ export function useFriends(userId: string | undefined) {
     getFriendsRecaps,
     getFriendshipStatus,
     refresh: async () => {
-      await Promise.all([fetchFriends(), fetchPendingRequests(), fetchSentRequests()]);
+      await Promise.all([
+        fetchFriends(),
+        fetchPendingRequests(),
+        fetchSentRequests(),
+      ]);
     },
   };
 }
-

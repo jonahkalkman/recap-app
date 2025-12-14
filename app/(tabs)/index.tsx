@@ -1,3 +1,4 @@
+import { Colors } from "@/constants/colors";
 import { supabase } from "@/lib/supabase";
 import { Session } from "@supabase/supabase-js";
 import { decode } from "base64-arraybuffer";
@@ -9,6 +10,7 @@ import {
   CameraRotate,
   Check,
   ImagesSquareIcon,
+  Lightning,
 } from "phosphor-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -27,6 +29,8 @@ export default function CameraScreen() {
   const [isUploading, setIsUploading] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [facing, setFacing] = useState<"front" | "back">("back");
+  const [flash, setFlash] = useState<"off" | "on" | "auto">("off");
+  const [zoomLevel, setZoomLevel] = useState<"1x" | "0.5x">("1x");
   const cameraRef = useRef<CameraView>(null);
 
   // Animation values
@@ -87,6 +91,44 @@ export default function CameraScreen() {
     }, 1500);
   };
 
+  // Helper function to get or create recap for current month
+  const getOrCreateRecap = async (userId: string) => {
+    const now = new Date();
+    const month = now.getMonth() + 1; // 1-12
+    const year = now.getFullYear();
+
+    // Try to find existing recap
+    const { data: existingRecap } = await supabase
+      .from("recaps")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("month", month)
+      .eq("year", year)
+      .single();
+
+    if (existingRecap) {
+      return existingRecap.id;
+    }
+
+    // Create new recap if not found
+    const { data: newRecap, error: createError } = await supabase
+      .from("recaps")
+      .insert({
+        user_id: userId,
+        month,
+        year,
+      })
+      .select("id")
+      .single();
+
+    if (createError) {
+      console.error("Error creating recap:", createError);
+      return null;
+    }
+
+    return newRecap?.id || null;
+  };
+
   const uploadBase64ToSupabase = async (base64Data: string) => {
     if (!session?.user?.id) {
       console.error("No user session found");
@@ -96,22 +138,43 @@ export default function CameraScreen() {
     try {
       setIsUploading(true);
 
-      const fileName = `${session.user.id}/${Date.now()}.jpg`;
+      // Get or create recap for current month
+      const recapId = await getOrCreateRecap(session.user.id);
+      if (!recapId) {
+        console.error("Failed to get or create recap");
+        return null;
+      }
 
-      const { data, error } = await supabase.storage
+      const fileName = `${session.user.id}/${Date.now()}.jpg`;
+      const storagePath = fileName;
+
+      // Upload to storage
+      const { data: uploadData, error: uploadError } = await supabase.storage
         .from("photos")
         .upload(fileName, decode(base64Data), {
           contentType: "image/jpeg",
           upsert: false,
         });
 
-      if (error) {
-        console.error("Upload error:", error);
+      if (uploadError) {
+        console.error("Upload error:", uploadError);
         return null;
       }
 
-      console.log("Upload successful:", data);
-      return data;
+      // Create photo record in database
+      const { error: photoError } = await supabase.from("photos").insert({
+        recap_id: recapId,
+        storage_path: storagePath,
+        user_id: session.user.id,
+      });
+
+      if (photoError) {
+        console.error("Error creating photo record:", photoError);
+        // Note: Photo is uploaded but not linked. Could add cleanup logic here.
+      }
+
+      console.log("Upload successful:", uploadData);
+      return uploadData;
     } catch (error) {
       console.error("Upload failed:", error);
       return null;
@@ -129,26 +192,47 @@ export default function CameraScreen() {
     try {
       setIsUploading(true);
 
+      // Get or create recap for current month
+      const recapId = await getOrCreateRecap(session.user.id);
+      if (!recapId) {
+        console.error("Failed to get or create recap");
+        return null;
+      }
+
       // Fetch the image and convert to blob
       const response = await fetch(uri);
       const blob = await response.blob();
 
       const fileName = `${session.user.id}/${Date.now()}.jpg`;
+      const storagePath = fileName;
 
-      const { data, error } = await supabase.storage
+      // Upload to storage
+      const { data: uploadData, error: uploadError } = await supabase.storage
         .from("photos")
         .upload(fileName, blob, {
           contentType: "image/jpeg",
           upsert: false,
         });
 
-      if (error) {
-        console.error("Upload error:", error);
+      if (uploadError) {
+        console.error("Upload error:", uploadError);
         return null;
       }
 
-      console.log("Upload successful:", data);
-      return data;
+      // Create photo record in database
+      const { error: photoError } = await supabase.from("photos").insert({
+        recap_id: recapId,
+        storage_path: storagePath,
+        user_id: session.user.id,
+      });
+
+      if (photoError) {
+        console.error("Error creating photo record:", photoError);
+        // Note: Photo is uploaded but not linked. Could add cleanup logic here.
+      }
+
+      console.log("Upload successful:", uploadData);
+      return uploadData;
     } catch (error) {
       console.error("Upload failed:", error);
       return null;
@@ -207,10 +291,29 @@ export default function CameraScreen() {
     setFacing((current) => (current === "back" ? "front" : "back"));
   };
 
+  const toggleFlash = () => {
+    setFlash((current) => {
+      if (current === "off") return "on";
+      if (current === "on") return "auto";
+      return "off";
+    });
+  };
+
+  const toggleZoom = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setZoomLevel((current) => (current === "1x" ? "0.5x" : "1x"));
+  };
+
+  // Map zoom level to actual camera zoom value
+  // On iOS: 0 = widest (ultra-wide/0.5x), higher values zoom in
+  const getZoomValue = () => {
+    return zoomLevel === "0.5x" ? 0 : 0.1;
+  };
+
   if (!permission) {
     return (
       <View style={styles.container}>
-        <ActivityIndicator size="large" color="#1DB954" />
+        <ActivityIndicator size="large" color={Colors.accent.primary} />
       </View>
     );
   }
@@ -219,10 +322,10 @@ export default function CameraScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.permissionContainer}>
-          <Camera size={64} color="#1a1a1a" weight="regular" />
+          <Camera size={64} color={Colors.text.dark} weight="regular" />
           <Text style={styles.permissionTitle}>Camera Access Required</Text>
           <Text style={styles.permissionText}>
-            We need camera access to take photos for your recap
+            We need camera access to take photos for your recap.
           </Text>
           <TouchableOpacity
             style={styles.permissionButton}
@@ -243,71 +346,112 @@ export default function CameraScreen() {
       </View>
 
       {/* Camera Preview */}
-      <View style={styles.cameraContainer}>
-        <CameraView ref={cameraRef} style={styles.camera} facing={facing}>
-          {/* Flash effect */}
-          <Animated.View
-            style={[styles.flashOverlay, { opacity: flashOpacity }]}
-            pointerEvents="none"
-          />
-
-          {/* Uploading indicator */}
-          {isUploading && (
-            <View style={styles.uploadingOverlay}>
-              <ActivityIndicator size="large" color="#fff" />
-              <Text style={styles.uploadingText}>Uploading...</Text>
-            </View>
-          )}
-
-          {/* Success animation */}
-          {showSuccess && (
+      <View style={styles.cameraWrapper}>
+        <View style={styles.cameraContainer}>
+          <CameraView
+            ref={cameraRef}
+            style={styles.camera}
+            facing={facing}
+            flash={flash}
+            zoom={getZoomValue()}
+          >
+            {/* Flash effect */}
             <Animated.View
-              style={[
-                styles.successOverlay,
-                {
-                  opacity: successOpacity,
-                  transform: [{ scale: successScale }],
-                },
-              ]}
-            >
-              <View style={styles.successCircle}>
-                <Check size={48} color="#fff" weight="bold" />
+              style={[styles.flashOverlay, { opacity: flashOpacity }]}
+              pointerEvents="none"
+            />
+
+            {/* Uploading indicator */}
+            {isUploading && (
+              <View style={styles.uploadingOverlay}>
+                <ActivityIndicator size="large" color={Colors.text.primary} />
+                <Text style={styles.uploadingText}>Uploading...</Text>
               </View>
-              <Text style={styles.successText}>Photo saved!</Text>
-            </Animated.View>
-          )}
-        </CameraView>
-      </View>
+            )}
 
-      {/* Bottom Controls */}
-      <View style={styles.controls}>
-        {/* Gallery Button */}
-        <TouchableOpacity
-          style={styles.sideButton}
-          onPress={pickImage}
-          disabled={isUploading}
-        >
-          <ImagesSquareIcon size={28} color="#8a8a8a" weight="regular" />
-        </TouchableOpacity>
+            {/* Success animation */}
+            {showSuccess && (
+              <Animated.View
+                style={[
+                  styles.successOverlay,
+                  {
+                    opacity: successOpacity,
+                    transform: [{ scale: successScale }],
+                  },
+                ]}
+              >
+                <View style={styles.successCircle}>
+                  <Check size={48} color={Colors.text.primary} weight="bold" />
+                </View>
+                <Text style={styles.successText}>Photo saved!</Text>
+              </Animated.View>
+            )}
 
-        {/* Capture Button */}
-        <TouchableOpacity
-          style={styles.captureButtonOuter}
-          onPress={takePicture}
-          disabled={isUploading}
-          activeOpacity={0.7}
-        >
-          <View style={styles.captureButtonInner} />
-        </TouchableOpacity>
+            {/* Camera Controls Overlay */}
+            {/* Flash Button - Upper Left */}
+            <TouchableOpacity
+              style={styles.flashButton}
+              onPress={toggleFlash}
+              disabled={isUploading}
+            >
+              <Lightning
+                size={24}
+                color={
+                  flash === "off" ? Colors.text.primary : Colors.accent.active
+                }
+                weight={flash === "off" ? "regular" : "fill"}
+              />
+            </TouchableOpacity>
 
-        {/* Flip Camera Button */}
-        <TouchableOpacity
-          style={styles.sideButton}
-          onPress={toggleCameraFacing}
-          disabled={isUploading}
-        >
-          <CameraRotate size={28} color="#8a8a8a" weight="regular" />
-        </TouchableOpacity>
+            {/* Flip Camera Button - Upper Right */}
+            <TouchableOpacity
+              style={styles.flipButton}
+              onPress={toggleCameraFacing}
+              disabled={isUploading}
+            >
+              <CameraRotate
+                size={24}
+                color={Colors.text.primary}
+                weight="regular"
+              />
+            </TouchableOpacity>
+
+            {/* Bottom Controls */}
+            <View style={styles.bottomControls}>
+              {/* Gallery Button - Left */}
+              <TouchableOpacity
+                style={styles.sideButton}
+                onPress={pickImage}
+                disabled={isUploading}
+              >
+                <ImagesSquareIcon
+                  size={24}
+                  color={Colors.text.primary}
+                  weight="regular"
+                />
+              </TouchableOpacity>
+
+              {/* Capture Button - Center */}
+              <TouchableOpacity
+                style={styles.captureButtonOuter}
+                onPress={takePicture}
+                disabled={isUploading}
+                activeOpacity={0.7}
+              >
+                <View style={styles.captureButtonInner} />
+              </TouchableOpacity>
+
+              {/* Zoom Button - Right */}
+              <TouchableOpacity
+                style={styles.sideButton}
+                onPress={toggleZoom}
+                disabled={isUploading}
+              >
+                <Text style={styles.zoomText}>{zoomLevel}</Text>
+              </TouchableOpacity>
+            </View>
+          </CameraView>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -316,7 +460,7 @@ export default function CameraScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#271417",
+    backgroundColor: Colors.background.primary,
   },
   header: {
     flexDirection: "row",
@@ -334,43 +478,77 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: "600",
-    color: "#fff",
+    color: Colors.text.primary,
     fontFamily: "InstrumentSerif_400Regular_Italic",
   },
   headerSpacer: {
     width: 40,
   },
+  cameraWrapper: {
+    flex: 0.95,
+    marginHorizontal: 16,
+  },
   cameraContainer: {
     flex: 1,
-    marginHorizontal: 16,
-    marginTop: 8,
-    marginBottom: 24,
     borderRadius: 24,
     overflow: "hidden",
-    backgroundColor: "#000",
+    backgroundColor: Colors.background.black,
+    position: "relative",
   },
   camera: {
-    flex: 1,
+    width: "100%",
+    height: "100%",
+  },
+  flashButton: {
+    position: "absolute",
+    top: 16,
+    left: 16,
+    width: 40,
+    height: 40,
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 10,
+  },
+  flipButton: {
+    position: "absolute",
+    top: 16,
+    right: 16,
+    width: 40,
+    height: 40,
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 10,
+  },
+  bottomControls: {
+    position: "absolute",
+    bottom: 24,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    zIndex: 10,
   },
   flashOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "#fff",
+    backgroundColor: Colors.background.white,
   },
   uploadingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.6)",
+    backgroundColor: Colors.overlay.darker,
     justifyContent: "center",
     alignItems: "center",
     gap: 12,
   },
   uploadingText: {
-    color: "#fff",
+    color: Colors.text.primary,
     fontSize: 16,
     fontWeight: "500",
   },
   successOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: Colors.overlay.dark,
     justifyContent: "center",
     alignItems: "center",
     gap: 16,
@@ -379,42 +557,37 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 44,
-    backgroundColor: "#1DB954",
+    backgroundColor: Colors.accent.primary,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#1DB954",
+    shadowColor: Colors.shadow.glow,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.5,
     shadowRadius: 20,
     elevation: 10,
   },
   successText: {
-    color: "#fff",
+    color: Colors.text.primary,
     fontSize: 20,
     fontWeight: "600",
   },
-  controls: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    paddingHorizontal: 40,
-    paddingBottom: 40,
-    paddingTop: 16,
-  },
   sideButton: {
-    width: 56,
-    height: 56,
+    width: 40,
+    height: 40,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f0ebe6",
-    borderRadius: 16,
+  },
+  zoomText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: Colors.text.primary,
   },
   captureButtonOuter: {
     width: 80,
     height: 80,
     borderRadius: 40,
     borderWidth: 4,
-    borderColor: "#d4d4d4",
+    borderColor: Colors.border.default,
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "transparent",
@@ -423,7 +596,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: "#fff",
+    backgroundColor: Colors.background.white,
   },
   permissionContainer: {
     flex: 1,
@@ -435,24 +608,25 @@ const styles = StyleSheet.create({
   permissionTitle: {
     fontSize: 22,
     fontWeight: "700",
-    color: "#fff",
+    color: Colors.text.primary,
+    fontFamily: "InstrumentSerif_400Regular_Italic",
     marginTop: 8,
   },
   permissionText: {
     fontSize: 16,
-    color: "#666",
     textAlign: "center",
     lineHeight: 24,
+    color: Colors.text.secondary,
   },
   permissionButton: {
-    backgroundColor: "#1DB954",
     paddingHorizontal: 32,
     paddingVertical: 16,
     borderRadius: 16,
     marginTop: 16,
+    backgroundColor: Colors.background.surface,
   },
   permissionButtonText: {
-    color: "#fff",
+    color: Colors.text.black,
     fontSize: 16,
     fontWeight: "600",
   },

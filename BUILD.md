@@ -124,3 +124,4 @@ npx expo start
 - For production releases, use EAS Build without `--local` for cloud builds
 - The app uses Expo SDK 54 and React Native 0.81.5
 
+

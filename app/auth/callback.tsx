@@ -2,6 +2,7 @@ import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { hasCompletedOnboarding } from "../../lib/onboarding";
 import { supabase } from "../../lib/supabase";
 
 export default function AuthCallback() {
@@ -44,14 +45,29 @@ export default function AuthCallback() {
 
         if (error) {
           console.error("Error setting session:", error);
+        } else {
+          // Check if user has completed onboarding
+          const completed = await hasCompletedOnboarding();
+          if (completed) {
+            router.replace("/(tabs)");
+          } else {
+            router.replace("/onboarding/welcome");
+          }
+          return;
         }
       }
 
-      // Navigate to home after handling
+      // Fallback: Navigate to home after handling
       router.replace("/");
     } catch (error) {
       console.error("Error handling auth callback:", error);
-      router.replace("/");
+      // On error, check onboarding status
+      const completed = await hasCompletedOnboarding();
+      if (completed) {
+        router.replace("/(tabs)");
+      } else {
+        router.replace("/onboarding/welcome");
+      }
     }
   };
 

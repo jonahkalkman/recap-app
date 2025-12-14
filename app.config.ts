@@ -18,11 +18,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   userInterfaceStyle: "automatic",
   newArchEnabled: true,
   ios: {
-    supportsTablet: true,
+    supportsTablet: false,
     bundleIdentifier: "com.recapsocial.app",
+    buildNumber: "2",
   },
   android: {
     package: "com.recapsocial.app",
+    versionCode: 2,
     adaptiveIcon: {
       backgroundColor: "#271417",
       foregroundImage: "./assets/images/android-icon-foreground.png",

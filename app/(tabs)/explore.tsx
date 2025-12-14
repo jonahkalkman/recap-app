@@ -1,15 +1,18 @@
+import ExploreSkeleton from "@/components/explore-skeleton";
+import { Colors } from "@/constants/colors";
 import { FriendRecap, useFriends } from "@/hooks/use-friends";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
 import { Session } from "@supabase/supabase-js";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
   FlatList,
+  Modal,
   NativeScrollEvent,
   NativeSyntheticEvent,
   RefreshControl,
@@ -71,6 +74,8 @@ export default function DashboardScreen() {
     Record<string, number>
   >({});
   const [isScrollingHorizontally, setIsScrollingHorizontally] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const flatListRef = useRef<FlatList>(null);
   const scrollViewRef = useRef<ScrollView>(null);
   const friendFlatListRefs = useRef<Record<string, FlatList>>({});
@@ -125,47 +130,82 @@ export default function DashboardScreen() {
       if (!session?.user?.id) return;
 
       try {
-        const { data, error } = await supabase.storage
-          .from("photos")
-          .list(session.user.id, {
-            sortBy: { column: "created_at", order: "desc" },
-          });
+        // Get current month and year
+        const now = new Date();
+        const month = now.getMonth() + 1; // 1-12
+        const year = now.getFullYear();
 
-        if (error) {
-          console.error("Error fetching photos:", error);
+        // Find recap for current month
+        const { data: recap, error: recapError } = await supabase
+          .from("recaps")
+          .select("id")
+          .eq("user_id", session.user.id)
+          .eq("month", month)
+          .eq("year", year)
+          .single();
+
+        if (recapError || !recap) {
+          // No recap for this month yet, set empty photos
+          setPhotos([]);
+          if (!isRefresh) {
+            setLoading(false);
+          }
+          if (!isRefresh) {
+            setRefreshing(false);
+          }
           return;
         }
 
-        if (data) {
-          const photoUrlsPromises = data
-            .filter((file) => file.name !== ".emptyFolderPlaceholder")
-            .map(async (file) => {
-              const { data: signedUrlData, error: urlError } =
-                await supabase.storage
-                  .from("photos")
-                  .createSignedUrl(
-                    `${session.user.id}/${file.name}`,
-                    60 * 60 * 24 * 7
-                  ); // 7 days
+        // Get all photos for this recap from database
+        const { data: photosData, error: photosError } = await supabase
+          .from("photos")
+          .select("id, storage_path, created_at")
+          .eq("recap_id", recap.id)
+          .order("created_at", { ascending: false });
 
-              if (urlError) {
-                console.error("Error creating signed URL:", urlError);
-                return null;
-              }
-
-              return {
-                name: file.name,
-                url: signedUrlData.signedUrl,
-                created_at: file.created_at || "",
-              };
-            });
-
-          const photoUrls = (await Promise.all(photoUrlsPromises)).filter(
-            (p): p is PhotoItem => p !== null
-          );
-
-          setPhotos(photoUrls);
+        if (photosError) {
+          console.error("Error fetching photos:", photosError);
+          return;
         }
+
+        if (!photosData || photosData.length === 0) {
+          setPhotos([]);
+          if (!isRefresh) {
+            setLoading(false);
+          }
+          if (!isRefresh) {
+            setRefreshing(false);
+          }
+          return;
+        }
+
+        // Get signed URLs for each photo
+        const photoUrlsPromises = photosData.map(async (photo) => {
+          const { data: signedUrlData, error: urlError } =
+            await supabase.storage
+              .from("photos")
+              .createSignedUrl(photo.storage_path, 60 * 60 * 24 * 7); // 7 days
+
+          if (urlError) {
+            console.error("Error creating signed URL:", urlError);
+            return null;
+          }
+
+          // Extract filename from storage_path (e.g., "userId/filename.jpg")
+          const fileName = photo.storage_path.split("/").pop() || "";
+
+          return {
+            name: fileName,
+            url: signedUrlData.signedUrl,
+            created_at: photo.created_at || "",
+          };
+        });
+
+        const photoUrls = (await Promise.all(photoUrlsPromises)).filter(
+          (p): p is PhotoItem => p !== null
+        );
+
+        setPhotos(photoUrls);
       } catch (error) {
         console.error("Error:", error);
       } finally {
@@ -271,6 +311,98 @@ export default function DashboardScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchPhotos, isRevealed, session]);
 
+  const handleDeleteRecap = async () => {
+    if (!session?.user?.id || photos.length === 0) return;
+
+    setIsDeleting(true);
+    try {
+      // Get current month and year
+      const now = new Date();
+      const month = now.getMonth() + 1;
+      const year = now.getFullYear();
+
+      // Find recap for current month
+      const { data: recap, error: recapError } = await supabase
+        .from("recaps")
+        .select("id")
+        .eq("user_id", session.user.id)
+        .eq("month", month)
+        .eq("year", year)
+        .single();
+
+      if (recapError || !recap) {
+        Alert.alert("Error", "Recap not found.");
+        setIsDeleting(false);
+        return;
+      }
+
+      // Get all photos for this recap to get storage paths
+      const { data: photosData, error: photosError } = await supabase
+        .from("photos")
+        .select("storage_path")
+        .eq("recap_id", recap.id);
+
+      if (photosError) {
+        console.error("Error fetching photos for deletion:", photosError);
+        Alert.alert("Error", "Failed to delete recap. Please try again.");
+        setIsDeleting(false);
+        return;
+      }
+
+      // Delete photos from storage
+      if (photosData && photosData.length > 0) {
+        const photoPaths = photosData.map((photo) => photo.storage_path);
+        const { error: storageError } = await supabase.storage
+          .from("photos")
+          .remove(photoPaths);
+
+        if (storageError) {
+          console.error("Error deleting photos from storage:", storageError);
+          // Continue with database deletion even if storage deletion fails
+        }
+      }
+
+      // Delete photos from database (cascade will handle this, but explicit is better)
+      const { error: deletePhotosError } = await supabase
+        .from("photos")
+        .delete()
+        .eq("recap_id", recap.id);
+
+      if (deletePhotosError) {
+        console.error(
+          "Error deleting photos from database:",
+          deletePhotosError
+        );
+        Alert.alert("Error", "Failed to delete recap. Please try again.");
+        setIsDeleting(false);
+        return;
+      }
+
+      // Delete recap record
+      const { error: deleteRecapError } = await supabase
+        .from("recaps")
+        .delete()
+        .eq("id", recap.id);
+
+      if (deleteRecapError) {
+        console.error("Error deleting recap:", deleteRecapError);
+        Alert.alert("Error", "Failed to delete recap. Please try again.");
+        setIsDeleting(false);
+        return;
+      }
+
+      // Clear photos from state
+      setPhotos([]);
+      setShowDeleteModal(false);
+      Alert.alert("Success", "Your recap has been deleted.");
+    } catch (error) {
+      console.error("Error deleting recap:", error);
+      Alert.alert("Error", "Failed to delete recap. Please try again.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const getCurrentMonth = () => {
     return new Date().toLocaleDateString("en-US", {
       month: "long",
@@ -289,32 +421,55 @@ export default function DashboardScreen() {
     </View>
   );
 
+  const formatPhotoDate = (dateString: string) => {
+    if (!dateString) return "";
+    try {
+      const date = new Date(dateString);
+      const dateStr = date.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+      const timeStr = date.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      });
+      return `${dateStr} • ${timeStr}`;
+    } catch {
+      return "";
+    }
+  };
+
   const renderPhoto = ({ item, index }: { item: PhotoItem; index: number }) => {
-    console.log("Rendering photo:", {
-      index,
-      isRevealed,
-      hasUrl: !!item.url,
-      url: item.url?.substring(0, 50),
-    });
     return (
       <View style={styles.slidePhotoWrapper}>
         {isRevealed ? (
-          <Image
-            source={{ uri: item.url }}
-            style={styles.slidePhoto}
-            contentFit="cover"
-            onError={(error) =>
-              console.log("Image load error:", error, item.url)
-            }
-            onLoad={() => console.log("Image loaded successfully:", index)}
-          />
+          <>
+            <Image
+              source={{ uri: item.url }}
+              style={styles.slidePhoto}
+              contentFit="cover"
+              onError={(error) =>
+                console.log("Image load error:", error, item.url)
+              }
+              onLoad={() => console.log("Image loaded successfully:", index)}
+            />
+            {item.created_at && (
+              <View style={styles.dateOverlay}>
+                <Text style={styles.dateText}>
+                  {formatPhotoDate(item.created_at)}
+                </Text>
+              </View>
+            )}
+          </>
         ) : (
           <View style={styles.hiddenPhoto}>
             <LinearGradient
-              colors={["#2a2a2a", "#1a1a1a"]}
+              colors={Colors.gradients.hiddenPhoto}
               style={StyleSheet.absoluteFill}
             />
-            <Ionicons name="eye-off" size={48} color="#4a4a4a" />
+            <Ionicons name="eye-off" size={48} color={Colors.border.muted} />
           </View>
         )}
       </View>
@@ -348,7 +503,7 @@ export default function DashboardScreen() {
   const renderFriendPhoto = ({
     item: photo,
   }: {
-    item: { name: string; url: string };
+    item: { name: string; url: string; created_at?: string };
   }) => {
     return (
       <View style={styles.friendSlidePhotoWrapper}>
@@ -357,6 +512,13 @@ export default function DashboardScreen() {
           style={styles.friendSlidePhoto}
           contentFit="cover"
         />
+        {photo.created_at && (
+          <View style={styles.dateOverlay}>
+            <Text style={styles.dateText}>
+              {formatPhotoDate(photo.created_at)}
+            </Text>
+          </View>
+        )}
       </View>
     );
   };
@@ -379,19 +541,6 @@ export default function DashboardScreen() {
 
     return (
       <View style={styles.friendRecapContainer}>
-        <View style={styles.friendRecapHeader}>
-          <View style={styles.friendAvatar}>
-            <Text style={styles.friendAvatarText}>
-              {friendName.charAt(0).toUpperCase()}
-            </Text>
-          </View>
-          <View style={styles.friendInfo}>
-            <Text style={styles.friendName}>{friendName}</Text>
-            <Text style={styles.friendPhotoCount}>
-              {item.photoCount} {item.photoCount === 1 ? "moment" : "moments"}
-            </Text>
-          </View>
-        </View>
         <View style={styles.friendSlideshowWrapper}>
           <FlatList
             ref={(ref) => {
@@ -427,16 +576,41 @@ export default function DashboardScreen() {
             </View>
           )}
         </View>
+        <View style={styles.friendRecapHeader}>
+          {item.friend.profiles.avatar_url ? (
+            <Image
+              source={{ uri: item.friend.profiles.avatar_url }}
+              style={styles.friendAvatarImage}
+              contentFit="cover"
+            />
+          ) : (
+            <View style={styles.friendAvatar}>
+              <Text style={styles.friendAvatarText}>
+                {friendName.charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          )}
+          <View style={styles.friendInfo}>
+            <Text style={styles.friendName}>{friendName}</Text>
+            <Text style={styles.friendPhotoCount}>
+              {item.photoCount} {item.photoCount === 1 ? "moment" : "moments"}
+            </Text>
+          </View>
+        </View>
       </View>
     );
   };
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#1DB954" />
-        </View>
+      <SafeAreaView style={styles.container} edges={["top"]}>
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <ExploreSkeleton />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -453,7 +627,7 @@ export default function DashboardScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#1DB954"
+            tintColor={Colors.accent.primary}
           />
         }
       >
@@ -476,14 +650,10 @@ export default function DashboardScreen() {
                 <Ionicons
                   name="eye"
                   size={22}
-                  color={isRevealed ? "#fff" : "#1DB954"}
+                  color={
+                    isRevealed ? Colors.text.primary : Colors.accent.primary
+                  }
                 />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.headerButton}
-                onPress={() => router.push("/friends")}
-              >
-                <Ionicons name="people" size={22} color="#1DB954" />
               </TouchableOpacity>
             </View>
           </View>
@@ -491,14 +661,18 @@ export default function DashboardScreen() {
           {/* Countdown Section */}
           <View style={styles.countdownContainer}>
             <LinearGradient
-              colors={["#1a1a1a", "#0d0d0d"]}
+              colors={Colors.gradients.card}
               style={styles.countdownGradient}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
             >
               {isRevealed ? (
                 <View style={styles.revealedContainer}>
-                  <Ionicons name="sparkles" size={32} color="#f0ebe6" />
+                  <Ionicons
+                    name="sparkles"
+                    size={32}
+                    color={Colors.background.surface}
+                  />
                   <Text style={styles.revealedTitle}>Recap Revealed!</Text>
                   <Text style={styles.revealedSubtitle}>
                     Your {photos.length} moments from this month
@@ -558,6 +732,17 @@ export default function DashboardScreen() {
               nestedScrollEnabled={true}
               directionalLockEnabled={true}
             />
+            {/* Menu button - Top right overlay */}
+            <TouchableOpacity
+              style={styles.slideshowMenuButton}
+              onPress={() => setShowDeleteModal(true)}
+            >
+              <Ionicons
+                name="ellipsis-horizontal"
+                size={20}
+                color={Colors.text.primary}
+              />
+            </TouchableOpacity>
             {/* Pagination Dots - Absolute positioned above images */}
             {isRevealed && photos.length > 1 && (
               <View style={styles.paginationContainer}>
@@ -575,7 +760,11 @@ export default function DashboardScreen() {
           </View>
         ) : (
           <View style={styles.emptyContainer}>
-            <Ionicons name="camera-outline" size={64} color="#4a4a4a" />
+            <Ionicons
+              name="camera-outline"
+              size={64}
+              color={Colors.border.muted}
+            />
             <Text style={styles.emptyTitle}>No moments yet</Text>
             <Text style={styles.emptySubtitle}>
               Start capturing moments to see them in your recap!
@@ -584,31 +773,78 @@ export default function DashboardScreen() {
         )}
 
         {/* Friends Recaps Section */}
-        {isRevealed && friendsRecaps.length > 0 && (
+        {isRevealed && friends && friends.length > 0 && (
           <View style={styles.friendsRecapsSection}>
             <View style={styles.friendsRecapsHeader}>
               <Text style={styles.friendsRecapsTitle}>
                 Friends&apos; Recaps
               </Text>
-              <Text style={styles.friendsRecapsSubtitle}>
-                {friendsRecaps.length}{" "}
-                {friendsRecaps.length === 1 ? "friend" : "friends"} shared
-              </Text>
+              {!loadingFriendsRecaps && (
+                <Text style={styles.friendsRecapsSubtitle}>
+                  {friendsRecaps.length}{" "}
+                  {friendsRecaps.length === 1 ? "friend" : "friends"} shared
+                </Text>
+              )}
             </View>
             {loadingFriendsRecaps ? (
               <View style={styles.loadingFriendsContainer}>
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={Colors.text.primary} />
               </View>
-            ) : (
+            ) : friendsRecaps.length > 0 ? (
               friendsRecaps.map((recap) => (
                 <View key={recap.friend.friend_id}>
                   {renderFriendRecap({ item: recap })}
                 </View>
               ))
+            ) : (
+              <View style={styles.emptyContainer}>
+                <Text style={styles.emptySubtitle}>
+                  No friends have shared their recaps yet
+                </Text>
+              </View>
             )}
           </View>
         )}
       </ScrollView>
+
+      {/* Delete Recap Modal */}
+      <Modal
+        visible={showDeleteModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDeleteModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Delete Recap</Text>
+            <Text style={styles.modalMessage}>
+              Are you sure you want to delete all {photos.length}{" "}
+              {photos.length === 1 ? "moment" : "moments"} from your recap? This
+              action cannot be undone.
+            </Text>
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonCancel]}
+                onPress={() => setShowDeleteModal(false)}
+                disabled={isDeleting}
+              >
+                <Text style={styles.modalButtonCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonDelete]}
+                onPress={handleDeleteRecap}
+                disabled={isDeleting}
+              >
+                {isDeleting ? (
+                  <ActivityIndicator size="small" color={Colors.text.primary} />
+                ) : (
+                  <Text style={styles.modalButtonDeleteText}>Delete</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -616,7 +852,7 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#271417",
+    backgroundColor: Colors.background.primary,
   },
   loadingContainer: {
     flex: 1,
@@ -644,11 +880,11 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontFamily: "InstrumentSerif_400Regular_Italic",
     fontWeight: "800",
-    color: "#fff",
+    color: Colors.text.primary,
   },
   subtitle: {
     fontSize: 16,
-    color: "#666",
+    color: Colors.text.mutedDark,
     marginTop: 4,
     fontFamily: "InstrumentSerif_400Regular",
   },
@@ -660,12 +896,12 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#f0ebe6",
+    backgroundColor: Colors.background.surface,
     justifyContent: "center",
     alignItems: "center",
   },
   headerButtonActive: {
-    backgroundColor: "#1DB954",
+    backgroundColor: Colors.accent.primary,
   },
   countdownContainer: {
     marginTop: 24,
@@ -678,7 +914,7 @@ const styles = StyleSheet.create({
   },
   countdownTitle: {
     fontSize: 14,
-    color: "#888",
+    color: Colors.text.muted,
     textTransform: "uppercase",
     letterSpacing: 2,
     marginBottom: 16,
@@ -691,7 +927,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   countdownValueContainer: {
-    backgroundColor: "#2a2a2a",
+    backgroundColor: Colors.background.card,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -700,13 +936,13 @@ const styles = StyleSheet.create({
   countdownValue: {
     fontSize: 28,
     fontWeight: "700",
-    color: "#fff",
+    color: Colors.text.primary,
     textAlign: "center",
     fontVariant: ["tabular-nums"],
   },
   countdownLabel: {
     fontSize: 11,
-    color: "#666",
+    color: Colors.text.mutedDark,
     marginTop: 6,
     textTransform: "uppercase",
     letterSpacing: 1,
@@ -714,14 +950,15 @@ const styles = StyleSheet.create({
   countdownSeparator: {
     fontSize: 28,
     fontWeight: "700",
-    color: "#444",
+    color: Colors.border.separator,
     marginHorizontal: 8,
   },
   photoCount: {
     fontSize: 14,
-    color: "#1DB954",
+    color: Colors.accent.primary,
     marginTop: 20,
     fontWeight: "600",
+    fontFamily: "InstrumentSerif_400Regular",
   },
   revealedContainer: {
     alignItems: "center",
@@ -730,13 +967,13 @@ const styles = StyleSheet.create({
   revealedTitle: {
     fontSize: 24,
     fontWeight: "700",
-    color: "#fff",
+    color: Colors.text.primary,
     marginTop: 12,
     fontFamily: "InstrumentSerif_400Regular_Italic",
   },
   revealedSubtitle: {
     fontSize: 14,
-    color: "#888",
+    color: Colors.text.muted,
     marginTop: 8,
     fontFamily: "InstrumentSerif_400Regular",
   },
@@ -746,7 +983,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     borderRadius: 24,
     overflow: "hidden",
-    backgroundColor: "#000",
+    backgroundColor: Colors.background.black,
   },
   slideshowContent: {
     paddingHorizontal: 0,
@@ -756,17 +993,45 @@ const styles = StyleSheet.create({
     aspectRatio: 4 / 5,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#000",
+    backgroundColor: Colors.background.black,
   },
   slidePhoto: {
     width: SCREEN_WIDTH - 32,
     height: (SCREEN_WIDTH - 32) * 1.25,
+  },
+  dateOverlay: {
+    position: "absolute",
+    top: 8,
+    left: 8,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    borderRadius: 100,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    zIndex: 10,
+  },
+  dateText: {
+    color: Colors.text.primary,
+    fontSize: 14,
+    fontWeight: "600",
+    fontFamily: "InstrumentSerif_400Regular",
   },
   hiddenPhoto: {
     width: "100%",
     height: "100%",
     justifyContent: "center",
     alignItems: "center",
+  },
+  slideshowMenuButton: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 22,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 10,
   },
   paginationContainer: {
     position: "absolute",
@@ -783,11 +1048,11 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: "#4a4a4a",
+    backgroundColor: Colors.border.muted,
   },
   paginationDotActive: {
     width: 24,
-    backgroundColor: "#1DB954",
+    backgroundColor: Colors.accent.primary,
   },
   listContent: {
     paddingHorizontal: 16,
@@ -803,12 +1068,12 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#1a1a1a",
+    color: Colors.text.dark,
   },
   lockBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#1a1a1a",
+    backgroundColor: Colors.background.secondary,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 20,
@@ -816,7 +1081,7 @@ const styles = StyleSheet.create({
   },
   lockText: {
     fontSize: 12,
-    color: "#fff",
+    color: Colors.text.primary,
     fontWeight: "600",
   },
   row: {
@@ -843,26 +1108,26 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#fff",
+    color: Colors.text.primary,
     marginTop: 16,
     fontFamily: "InstrumentSerif_400Regular_Italic",
   },
   emptySubtitle: {
     fontSize: 14,
-    color: "#666",
+    color: Colors.text.mutedDark,
     textAlign: "center",
     marginTop: 8,
     lineHeight: 20,
   },
   debugContainer: {
-    backgroundColor: "#fff",
+    backgroundColor: Colors.background.white,
     padding: 12,
     borderRadius: 8,
     marginTop: 16,
   },
   debugText: {
     fontSize: 12,
-    color: "#666",
+    color: Colors.text.mutedDark,
     fontFamily: "monospace",
   },
   friendsRecapsSection: {
@@ -876,13 +1141,13 @@ const styles = StyleSheet.create({
   friendsRecapsTitle: {
     fontSize: 24,
     fontWeight: "800",
-    color: "#fff",
+    color: Colors.text.primary,
     marginBottom: 4,
     fontFamily: "InstrumentSerif_400Regular_Italic",
   },
   friendsRecapsSubtitle: {
     fontSize: 14,
-    color: "#666",
+    color: Colors.text.mutedDark,
     fontFamily: "InstrumentSerif_400Regular",
   },
   loadingFriendsContainer: {
@@ -890,11 +1155,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   friendRecapContainer: {
-    backgroundColor: "#FDF8F3",
+    backgroundColor: Colors.background.surfaceLight,
     borderRadius: 20,
     padding: 16,
     marginBottom: 20,
-    shadowColor: "#000",
+    shadowColor: Colors.shadow.default,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -903,20 +1168,25 @@ const styles = StyleSheet.create({
   friendRecapHeader: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 16,
+    marginTop: 16,
   },
   friendAvatar: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "#1DB954",
+    backgroundColor: Colors.accent.primary,
     justifyContent: "center",
     alignItems: "center",
+  },
+  friendAvatarImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
   },
   friendAvatarText: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#fff",
+    color: Colors.text.primary,
   },
   friendInfo: {
     marginLeft: 12,
@@ -925,19 +1195,19 @@ const styles = StyleSheet.create({
   friendName: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#1a1a1a",
+    color: Colors.text.dark,
   },
   friendPhotoCount: {
-    fontSize: 12,
-    color: "#888",
+    fontSize: 16,
+    color: Colors.text.muted,
     marginTop: 2,
+    fontFamily: "InstrumentSerif_400Regular",
   },
   friendSlideshowWrapper: {
     position: "relative",
-    marginHorizontal: -16,
     borderRadius: 24,
     overflow: "hidden",
-    backgroundColor: "#000",
+    backgroundColor: Colors.background.black,
   },
   friendSlideshowContent: {
     paddingHorizontal: 0,
@@ -947,7 +1217,7 @@ const styles = StyleSheet.create({
     aspectRatio: 4 / 5,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#000",
+    backgroundColor: Colors.background.black,
   },
   friendSlidePhoto: {
     width: SCREEN_WIDTH - 32,
@@ -968,20 +1238,76 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: "rgba(255, 255, 255, 0.4)",
+    backgroundColor: Colors.overlay.white,
   },
   friendPaginationDotActive: {
     width: 24,
-    backgroundColor: "#fff",
+    backgroundColor: Colors.text.primary,
   },
   slideshowTitle: {
     fontSize: 24,
     fontWeight: "700",
-    color: "#fff",
+    color: Colors.text.primary,
     marginBottom: 16,
     fontFamily: "InstrumentSerif_400Regular_Italic",
   },
   slideshowTitleContainer: {
     paddingHorizontal: 16,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 20,
+  },
+  modalContent: {
+    backgroundColor: Colors.background.card,
+    borderRadius: 24,
+    padding: 24,
+    width: "100%",
+    maxWidth: 400,
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: Colors.text.primary,
+    marginBottom: 12,
+    fontFamily: "InstrumentSerif_400Regular_Italic",
+  },
+  modalMessage: {
+    fontSize: 16,
+    color: Colors.text.secondary,
+    lineHeight: 24,
+    marginBottom: 24,
+  },
+  modalButtons: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalButtonCancel: {
+    backgroundColor: Colors.background.surface,
+    borderWidth: 2,
+    borderColor: Colors.border.default,
+  },
+  modalButtonCancelText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: Colors.text.dark,
+  },
+  modalButtonDelete: {
+    backgroundColor: Colors.semantic.danger,
+  },
+  modalButtonDeleteText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: Colors.text.primary,
   },
 });

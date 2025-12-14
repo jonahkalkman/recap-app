@@ -1,25 +1,30 @@
+import { Colors } from "@/constants/colors";
 import { Tabs } from "expo-router";
 import React from "react";
 
 import { HapticTab } from "@/components/haptic-tab";
 
-import { Calendar, Camera, GearSix } from "phosphor-react-native";
+import { Calendar, Camera, GearSix, Users } from "phosphor-react-native";
 
 export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: "#F5F5DE",
-        tabBarInactiveTintColor: "#8a8a8a",
+        tabBarActiveTintColor: Colors.tabBar.activeTint,
+        tabBarInactiveTintColor: Colors.tabBar.inactiveTint,
         headerShown: false,
         tabBarButton: HapticTab,
         tabBarStyle: {
-          backgroundColor: "#271417",
+          backgroundColor: Colors.tabBar.background,
           borderTopWidth: 0,
           elevation: 0,
           shadowOpacity: 0,
           height: 85,
           paddingTop: 8,
+          paddingHorizontal: 30,
+        },
+        tabBarItemStyle: {
+          paddingHorizontal: 4,
         },
       }}
     >
@@ -37,6 +42,13 @@ export default function TabLayout() {
           tabBarIcon: ({ color, size }) => (
             <Calendar size={size} color={color} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="friends"
+        options={{
+          title: "Friends",
+          tabBarIcon: ({ color, size }) => <Users size={size} color={color} />,
         }}
       />
       <Tabs.Screen

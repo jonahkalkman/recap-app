@@ -1,5 +1,7 @@
+import { Colors } from "@/constants/colors";
 import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
+import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -10,6 +12,7 @@ const redirectTo = Linking.createURL("auth/callback");
 type Provider = "google" | "apple" | "facebook";
 
 export default function LoginScreen() {
+  const router = useRouter();
   async function signInWithProvider(provider: Provider) {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
@@ -54,38 +57,28 @@ export default function LoginScreen() {
       </View>
 
       <View style={styles.buttonContainer}>
-        {/* <TouchableOpacity
-          style={styles.appleButton}
-          onPress={() => signInWithProvider("apple")}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="logo-apple" size={20} color="#fff" />
-          <Text style={styles.appleButtonText}>Continue with Apple</Text>
-        </TouchableOpacity> */}
-
         <TouchableOpacity
           style={styles.outlineButton}
           onPress={() => signInWithProvider("google")}
           activeOpacity={0.8}
         >
-          <Ionicons name="logo-google" size={20} color="#000" />
+          <Ionicons name="logo-google" size={20} color={Colors.text.black} />
           <Text style={styles.outlineButtonText}>Continue with Google</Text>
         </TouchableOpacity>
-
-        {/* <TouchableOpacity
-          style={styles.outlineButton}
-          onPress={() => signInWithProvider("facebook")}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="logo-facebook" size={20} color="#000" />
-          <Text style={styles.outlineButtonText}>Continue with Facebook</Text>
-        </TouchableOpacity> */}
       </View>
 
       <View style={styles.footer}>
         <Text style={styles.termsText}>
           By continuing you agree to our{" "}
-          <Text style={styles.termsLink}>terms</Text> of chaos.
+          <Text
+            onPress={() => {
+              Linking.openURL("https://www.google.com");
+            }}
+            style={styles.termsLink}
+          >
+            terms
+          </Text>{" "}
+          of chaos.
         </Text>
       </View>
     </View>
@@ -103,7 +96,7 @@ const styles = StyleSheet.create({
   brand: {
     fontFamily: "System",
     fontSize: 24,
-    color: "#ccc",
+    color: Colors.text.secondary,
     fontWeight: "300",
     letterSpacing: 1,
   },
@@ -111,20 +104,19 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    marginTop: -60,
   },
   title: {
     fontSize: 72,
     fontWeight: "900",
-    fontFamily: "InstrumentSerif_400Regular_Italic",
-    color: "#fff",
+    fontFamily: "InstrumentSerif_400Regular",
+    color: Colors.text.primary,
     letterSpacing: 4,
-    marginBottom: 8,
   },
   subtitle: {
     fontSize: 20,
-    color: "#fff",
+    color: Colors.text.primary,
     fontStyle: "italic",
+    textAlign: "center",
     fontWeight: "300",
   },
   buttonContainer: {
@@ -132,7 +124,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   appleButton: {
-    backgroundColor: "#fff",
+    backgroundColor: Colors.background.white,
     borderRadius: 16,
     paddingVertical: 16,
     paddingHorizontal: 24,
@@ -142,12 +134,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   appleButtonText: {
-    color: "#fff",
+    color: Colors.text.primary,
     fontSize: 16,
     fontWeight: "600",
   },
   outlineButton: {
-    backgroundColor: "#fff",
+    backgroundColor: Colors.background.white,
     borderRadius: 16,
     paddingVertical: 16,
     paddingHorizontal: 24,
@@ -156,10 +148,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 12,
     borderWidth: 2,
-    borderColor: "#000",
+    borderColor: Colors.text.black,
   },
   outlineButtonText: {
-    color: "#000",
+    color: Colors.text.black,
     fontSize: 16,
     fontWeight: "600",
   },
@@ -172,11 +164,11 @@ const styles = StyleSheet.create({
     right: 0,
     top: -20,
     fontSize: 16,
-    color: "#ccc",
+    color: Colors.text.secondary,
   },
   termsText: {
     fontSize: 13,
-    color: "#fff",
+    color: Colors.text.primary,
     textAlign: "center",
   },
   termsLink: {

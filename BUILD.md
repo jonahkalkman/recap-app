@@ -125,3 +125,4 @@ npx expo start
 - The app uses Expo SDK 54 and React Native 0.81.5
 
 
+

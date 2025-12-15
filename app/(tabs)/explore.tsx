@@ -3,6 +3,7 @@ import { Colors } from "@/constants/colors";
 import { FriendRecap, useFriends } from "@/hooks/use-friends";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
+import { useScrollToTop } from "@react-navigation/native";
 import { Session } from "@supabase/supabase-js";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -79,6 +80,8 @@ export default function DashboardScreen() {
   const flatListRef = useRef<FlatList>(null);
   const scrollViewRef = useRef<ScrollView>(null);
   const friendFlatListRefs = useRef<Record<string, FlatList>>({});
+
+  useScrollToTop(scrollViewRef);
 
   const { getFriendsRecaps, friends } = useFriends(session?.user?.id);
 

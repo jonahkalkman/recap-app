@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Session } from "@supabase/supabase-js";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -18,6 +18,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useScrollToTop } from "@react-navigation/native";
 
 export default function FriendsScreen() {
   const [session, setSession] = useState<Session | null>(null);
@@ -26,6 +27,7 @@ export default function FriendsScreen() {
   const [searching, setSearching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<"friends" | "requests">("friends");
+  const listRef = useRef<FlatList>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -45,6 +47,8 @@ export default function FriendsScreen() {
     getFriendshipStatus,
     refresh,
   } = useFriends(session?.user?.id);
+
+  useScrollToTop(listRef);
 
   const handleSearch = async (query: string) => {
     setSearchQuery(query);
@@ -348,6 +352,7 @@ export default function FriendsScreen() {
           {/* Content */}
           {activeTab === "friends" ? (
             <FlatList
+              ref={listRef}
               data={friends}
               renderItem={renderFriend}
               keyExtractor={(item) => item.friend_id}
@@ -375,6 +380,7 @@ export default function FriendsScreen() {
             />
           ) : (
             <FlatList
+              ref={listRef}
               data={pendingRequests}
               renderItem={renderFriendRequest}
               keyExtractor={(item) => item.id}

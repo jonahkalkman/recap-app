@@ -12,8 +12,13 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useRef } from "react";
+import { useScrollToTop } from "@react-navigation/native";
 
 export default function SettingsScreen() {
+  const scrollRef = useRef<ScrollView>(null);
+
+  useScrollToTop(scrollRef);
   const handleLogout = () => {
     Alert.alert("Log Out", "Are you sure you want to log out?", [
       { text: "Cancel", style: "cancel" },
@@ -46,7 +51,11 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Header */}
         <Text style={styles.pageTitle}>Settings</Text>
 

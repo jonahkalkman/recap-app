@@ -1,12 +1,15 @@
 import { Colors } from "@/constants/colors";
+import { Friend, Profile, useFriends } from "@/hooks/use-friends";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
+import { Session } from "@supabase/supabase-js";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
   FlatList,
   NativeScrollEvent,
@@ -41,6 +44,7 @@ export default function FriendDetailsScreen() {
   const friendName = params.friendName as string;
   const friendUsername = params.friendUsername as string;
 
+  const [session, setSession] = useState<Session | null>(null);
   const [recaps, setRecaps] = useState<RecapMonth[]>([]);
   const [selectedRecap, setSelectedRecap] = useState<RecapMonth | null>(null);
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
@@ -48,7 +52,14 @@ export default function FriendDetailsScreen() {
   const [loadingPhotos, setLoadingPhotos] = useState(false);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
   const [friendAvatarUrl, setFriendAvatarUrl] = useState<string | null>(null);
+  const [friendsOfFriend, setFriendsOfFriend] = useState<Friend[]>([]);
+  const [loadingFriendsOfFriend, setLoadingFriendsOfFriend] = useState(false);
   const flatListRef = useRef<FlatList>(null);
+
+  const { sendFriendRequest, getFriendshipStatus, removeFriend } = useFriends(
+    session?.user?.id
+  );
+  const [removingFriend, setRemovingFriend] = useState(false);
 
   const formatPhotoDate = (dateString: string) => {
     if (!dateString) return "";
@@ -99,6 +110,41 @@ export default function FriendDetailsScreen() {
       }
     } catch (error) {
       console.error("Error fetching friend profile:", error);
+    }
+  }, [friendId]);
+
+  // Fetch this friend's friends (friends-of-friend) via RPC
+  const fetchFriendsOfFriend = useCallback(async () => {
+    if (!friendId) return;
+
+    try {
+      setLoadingFriendsOfFriend(true);
+
+      const { data, error } = await supabase.rpc("get_friends_of_friend", {
+        target_user_id: friendId,
+      });
+
+      if (error) {
+        console.error("Error fetching friend's friends:", error);
+        return;
+      }
+
+      const friends: Friend[] = (data || []).map((f: any) => ({
+        friend_id: f.friend_id,
+        friends_since: f.friends_since,
+        profiles: {
+          id: f.id,
+          username: f.username,
+          display_name: f.display_name,
+          avatar_url: f.avatar_url,
+        } as Profile,
+      }));
+
+      setFriendsOfFriend(friends);
+    } catch (error) {
+      console.error("Error fetching friend's friends:", error);
+    } finally {
+      setLoadingFriendsOfFriend(false);
     }
   }, [friendId]);
 
@@ -219,11 +265,16 @@ export default function FriendDetailsScreen() {
   }, []);
 
   useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+  }, []);
+
+  useEffect(() => {
     if (friendId) {
       fetchFriendProfile();
       fetchRecaps();
+      fetchFriendsOfFriend();
     }
-  }, [friendId, fetchFriendProfile, fetchRecaps]);
+  }, [friendId, fetchFriendProfile, fetchRecaps, fetchFriendsOfFriend]);
 
   // Fetch photos when a recap is selected
   useEffect(() => {
@@ -296,6 +347,33 @@ export default function FriendDetailsScreen() {
   const displayName = friendName || friendUsername || "Friend";
   const username = friendUsername || "";
 
+  const handleRemoveFriend = () => {
+    Alert.alert(
+      "Remove Friend",
+      `Are you sure you want to remove ${displayName} as a friend? This will also remove you from their friends list.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: async () => {
+            setRemovingFriend(true);
+            const success = await removeFriend(friendId);
+            setRemovingFriend(false);
+            if (success) {
+              router.back();
+            } else {
+              Alert.alert(
+                "Error",
+                "Failed to remove friend. Please try again."
+              );
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const renderRecapCard = ({ item }: { item: RecapMonth }) => {
     const isSelected = selectedRecap?.id === item.id;
     return (
@@ -341,6 +419,57 @@ export default function FriendDetailsScreen() {
     );
   };
 
+  const renderFriendOfFriend = ({ item }: { item: Friend }) => {
+    const status = getFriendshipStatus(item.friend_id);
+    const name = item.profiles.display_name || item.profiles.username;
+
+    return (
+      <View style={styles.friendOfFriendCard}>
+        {item.profiles.avatar_url ? (
+          <Image
+            source={{ uri: item.profiles.avatar_url }}
+            style={styles.friendOfFriendAvatarImage}
+            contentFit="cover"
+          />
+        ) : (
+          <View style={styles.friendOfFriendAvatar}>
+            <Text style={styles.friendOfFriendAvatarText}>
+              {name.charAt(0).toUpperCase()}
+            </Text>
+          </View>
+        )}
+        <View style={styles.friendOfFriendInfo}>
+          <Text style={styles.friendOfFriendName}>{name}</Text>
+          <Text style={styles.friendOfFriendUsername}>
+            @{item.profiles.username}
+          </Text>
+        </View>
+        {status === "none" && (
+          <TouchableOpacity
+            style={styles.friendOfFriendAddButton}
+            onPress={() => sendFriendRequest(item.friend_id)}
+          >
+            <Ionicons name="person-add" size={18} color={Colors.text.primary} />
+          </TouchableOpacity>
+        )}
+        {status === "pending_sent" && (
+          <View style={styles.friendOfFriendPendingBadge}>
+            <Text style={styles.friendOfFriendPendingText}>Pending</Text>
+          </View>
+        )}
+        {status === "friend" && (
+          <View style={styles.friendOfFriendFriendBadge}>
+            <Ionicons
+              name="checkmark-circle"
+              size={20}
+              color={Colors.accent.primary}
+            />
+          </View>
+        )}
+      </View>
+    );
+  };
+
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={["top"]}>
@@ -380,7 +509,21 @@ export default function FriendDetailsScreen() {
             {username && <Text style={styles.headerSubtitle}>@{username}</Text>}
           </View>
         </View>
-        <View style={styles.headerSpacer} />
+        <TouchableOpacity
+          style={styles.removeButton}
+          onPress={handleRemoveFriend}
+          disabled={removingFriend}
+        >
+          {removingFriend ? (
+            <ActivityIndicator size="small" color={Colors.semantic.danger} />
+          ) : (
+            <Ionicons
+              name="person-remove"
+              size={22}
+              color={Colors.semantic.danger}
+            />
+          )}
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -474,6 +617,32 @@ export default function FriendDetailsScreen() {
             </Text>
           </View>
         )}
+
+        {/* Friends of this friend */}
+        {friendsOfFriend.length > 0 && (
+          <View style={styles.friendsOfFriendSection}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Friends of {displayName}</Text>
+              {!loadingFriendsOfFriend && (
+                <Text style={styles.sectionSubtitle}>
+                  {friendsOfFriend.length}{" "}
+                  {friendsOfFriend.length === 1 ? "person" : "people"}
+                </Text>
+              )}
+            </View>
+            {loadingFriendsOfFriend ? (
+              <View style={styles.photosLoadingContainer}>
+                <ActivityIndicator size="small" color={Colors.accent.primary} />
+              </View>
+            ) : (
+              friendsOfFriend.map((f) => (
+                <View key={f.friend_id} style={styles.friendOfFriendWrapper}>
+                  {renderFriendOfFriend({ item: f })}
+                </View>
+              ))
+            )}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -546,8 +715,11 @@ const styles = StyleSheet.create({
     color: Colors.text.muted,
     marginTop: 2,
   },
-  headerSpacer: {
+  removeButton: {
     width: 40,
+    height: 40,
+    justifyContent: "center",
+    alignItems: "center",
   },
   sectionHeader: {
     paddingHorizontal: 16,
@@ -725,5 +897,82 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 8,
     lineHeight: 20,
+  },
+  friendsOfFriendSection: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 24,
+  },
+  friendOfFriendWrapper: {
+    marginBottom: 12,
+  },
+  friendOfFriendCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.background.white,
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: Colors.shadow.default,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  friendOfFriendAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.accent.primary,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  friendOfFriendAvatarImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
+  friendOfFriendAvatarText: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: Colors.text.primary,
+  },
+  friendOfFriendInfo: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  friendOfFriendName: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: Colors.text.dark,
+  },
+  friendOfFriendUsername: {
+    fontSize: 14,
+    color: Colors.text.muted,
+    marginTop: 2,
+  },
+  friendOfFriendAddButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.accent.primary,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  friendOfFriendPendingBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: Colors.background.surface,
+  },
+  friendOfFriendPendingText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.text.muted,
+  },
+  friendOfFriendFriendBadge: {
+    width: 36,
+    height: 36,
+    justifyContent: "center",
+    alignItems: "center",
   },
 });

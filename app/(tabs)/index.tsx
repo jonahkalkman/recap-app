@@ -403,24 +403,20 @@ export default function CameraScreen() {
               />
             </TouchableOpacity>
 
-            {/* Flip Camera Button - Upper Right */}
+            {/* Zoom Button - Right */}
             <TouchableOpacity
-              style={styles.flipButton}
-              onPress={toggleCameraFacing}
+              style={styles.zoomButton}
+              onPress={toggleZoom}
               disabled={isUploading}
             >
-              <CameraRotate
-                size={24}
-                color={Colors.text.primary}
-                weight="regular"
-              />
+              <Text style={styles.zoomText}>{zoomLevel}</Text>
             </TouchableOpacity>
 
             {/* Bottom Controls */}
             <View style={styles.bottomControls}>
               {/* Gallery Button - Left */}
               <TouchableOpacity
-                style={styles.sideButton}
+                style={styles.flipButton}
                 onPress={pickImage}
                 disabled={isUploading}
               >
@@ -441,13 +437,16 @@ export default function CameraScreen() {
                 <View style={styles.captureButtonInner} />
               </TouchableOpacity>
 
-              {/* Zoom Button - Right */}
               <TouchableOpacity
-                style={styles.sideButton}
-                onPress={toggleZoom}
+                style={styles.flipButton}
+                onPress={toggleCameraFacing}
                 disabled={isUploading}
               >
-                <Text style={styles.zoomText}>{zoomLevel}</Text>
+                <CameraRotate
+                  size={24}
+                  color={Colors.text.primary}
+                  weight="regular"
+                />
               </TouchableOpacity>
             </View>
           </CameraView>
@@ -509,7 +508,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     zIndex: 10,
   },
-  flipButton: {
+  zoomButton: {
     position: "absolute",
     top: 16,
     right: 16,
@@ -571,7 +570,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "600",
   },
-  sideButton: {
+  flipButton: {
     width: 40,
     height: 40,
     justifyContent: "center",

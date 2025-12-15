@@ -21,6 +21,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import {
+  GestureHandlerRootView,
+  TapGestureHandler,
+} from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function CameraScreen() {
@@ -320,139 +324,157 @@ export default function CameraScreen() {
 
   if (!permission.granted) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.permissionContainer}>
-          <Camera size={64} color={Colors.text.dark} weight="regular" />
-          <Text style={styles.permissionTitle}>Camera Access Required</Text>
-          <Text style={styles.permissionText}>
-            We need camera access to take photos for your recap.
-          </Text>
-          <TouchableOpacity
-            style={styles.permissionButton}
-            onPress={requestPermission}
-          >
-            <Text style={styles.permissionButtonText}>Grant Permission</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+      <GestureHandlerRootView style={styles.container}>
+        <SafeAreaView style={styles.container}>
+          <View style={styles.permissionContainer}>
+            <Camera size={64} color={Colors.text.dark} weight="regular" />
+            <Text style={styles.permissionTitle}>Camera Access Required</Text>
+            <Text style={styles.permissionText}>
+              We need camera access to take photos for your recap.
+            </Text>
+            <TouchableOpacity
+              style={styles.permissionButton}
+              onPress={requestPermission}
+            >
+              <Text style={styles.permissionButtonText}>Grant Permission</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </GestureHandlerRootView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Recap</Text>
-      </View>
-
-      {/* Camera Preview */}
-      <View style={styles.cameraWrapper}>
-        <View style={styles.cameraContainer}>
-          <CameraView
-            ref={cameraRef}
-            style={styles.camera}
-            facing={facing}
-            flash={flash}
-            zoom={getZoomValue()}
-          >
-            {/* Flash effect */}
-            <Animated.View
-              style={[styles.flashOverlay, { opacity: flashOpacity }]}
-              pointerEvents="none"
-            />
-
-            {/* Uploading indicator */}
-            {isUploading && (
-              <View style={styles.uploadingOverlay}>
-                <ActivityIndicator size="large" color={Colors.text.primary} />
-                <Text style={styles.uploadingText}>Uploading...</Text>
-              </View>
-            )}
-
-            {/* Success animation */}
-            {showSuccess && (
-              <Animated.View
-                style={[
-                  styles.successOverlay,
-                  {
-                    opacity: successOpacity,
-                    transform: [{ scale: successScale }],
-                  },
-                ]}
-              >
-                <View style={styles.successCircle}>
-                  <Check size={48} color={Colors.text.primary} weight="bold" />
-                </View>
-                <Text style={styles.successText}>Photo saved!</Text>
-              </Animated.View>
-            )}
-
-            {/* Camera Controls Overlay */}
-            {/* Flash Button - Upper Left */}
-            <TouchableOpacity
-              style={styles.flashButton}
-              onPress={toggleFlash}
-              disabled={isUploading}
-            >
-              <Lightning
-                size={24}
-                color={
-                  flash === "off" ? Colors.text.primary : Colors.accent.active
-                }
-                weight={flash === "off" ? "regular" : "fill"}
-              />
-            </TouchableOpacity>
-
-            {/* Zoom Button - Right */}
-            <TouchableOpacity
-              style={styles.zoomButton}
-              onPress={toggleZoom}
-              disabled={isUploading}
-            >
-              <Text style={styles.zoomText}>{zoomLevel}</Text>
-            </TouchableOpacity>
-
-            {/* Bottom Controls */}
-            <View style={styles.bottomControls}>
-              {/* Gallery Button - Left */}
-              <TouchableOpacity
-                style={styles.flipButton}
-                onPress={pickImage}
-                disabled={isUploading}
-              >
-                <ImagesSquareIcon
-                  size={24}
-                  color={Colors.text.primary}
-                  weight="regular"
-                />
-              </TouchableOpacity>
-
-              {/* Capture Button - Center */}
-              <TouchableOpacity
-                style={styles.captureButtonOuter}
-                onPress={takePicture}
-                disabled={isUploading}
-                activeOpacity={0.7}
-              >
-                <View style={styles.captureButtonInner} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.flipButton}
-                onPress={toggleCameraFacing}
-                disabled={isUploading}
-              >
-                <CameraRotate
-                  size={24}
-                  color={Colors.text.primary}
-                  weight="regular"
-                />
-              </TouchableOpacity>
-            </View>
-          </CameraView>
+    <GestureHandlerRootView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={["top"]}>
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Recap</Text>
         </View>
-      </View>
-    </SafeAreaView>
+
+        {/* Camera Preview */}
+        <View style={styles.cameraWrapper}>
+          <View style={styles.cameraContainer}>
+            <TapGestureHandler
+              numberOfTaps={2}
+              onActivated={toggleCameraFacing}
+            >
+              <CameraView
+                ref={cameraRef}
+                style={styles.camera}
+                facing={facing}
+                flash={flash}
+                zoom={getZoomValue()}
+              >
+                {/* Flash effect */}
+                <Animated.View
+                  style={[styles.flashOverlay, { opacity: flashOpacity }]}
+                  pointerEvents="none"
+                />
+
+                {/* Uploading indicator */}
+                {isUploading && (
+                  <View style={styles.uploadingOverlay}>
+                    <ActivityIndicator
+                      size="large"
+                      color={Colors.text.primary}
+                    />
+                    <Text style={styles.uploadingText}>Uploading...</Text>
+                  </View>
+                )}
+
+                {/* Success animation */}
+                {showSuccess && (
+                  <Animated.View
+                    style={[
+                      styles.successOverlay,
+                      {
+                        opacity: successOpacity,
+                        transform: [{ scale: successScale }],
+                      },
+                    ]}
+                  >
+                    <View style={styles.successCircle}>
+                      <Check
+                        size={48}
+                        color={Colors.text.primary}
+                        weight="bold"
+                      />
+                    </View>
+                    <Text style={styles.successText}>Photo saved!</Text>
+                  </Animated.View>
+                )}
+
+                {/* Camera Controls Overlay */}
+                {/* Flash Button - Upper Left */}
+                <TouchableOpacity
+                  style={styles.flashButton}
+                  onPress={toggleFlash}
+                  disabled={isUploading}
+                >
+                  <Lightning
+                    size={24}
+                    color={
+                      flash === "off"
+                        ? Colors.text.primary
+                        : Colors.accent.active
+                    }
+                    weight={flash === "off" ? "regular" : "fill"}
+                  />
+                </TouchableOpacity>
+
+                {/* Zoom Button - Right */}
+                <TouchableOpacity
+                  style={styles.zoomButton}
+                  onPress={toggleZoom}
+                  disabled={isUploading}
+                >
+                  <Text style={styles.zoomText}>{zoomLevel}</Text>
+                </TouchableOpacity>
+
+                {/* Bottom Controls */}
+                <View style={styles.bottomControls}>
+                  {/* Gallery Button - Left */}
+                  <TouchableOpacity
+                    style={styles.flipButton}
+                    onPress={pickImage}
+                    disabled={isUploading}
+                  >
+                    <ImagesSquareIcon
+                      size={24}
+                      color={Colors.text.primary}
+                      weight="regular"
+                    />
+                  </TouchableOpacity>
+
+                  {/* Capture Button - Center */}
+                  <TouchableOpacity
+                    style={styles.captureButtonOuter}
+                    onPress={takePicture}
+                    disabled={isUploading}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.captureButtonInner} />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.flipButton}
+                    onPress={toggleCameraFacing}
+                    disabled={isUploading}
+                  >
+                    <CameraRotate
+                      size={24}
+                      color={Colors.text.primary}
+                      weight="regular"
+                    />
+                  </TouchableOpacity>
+                </View>
+              </CameraView>
+            </TapGestureHandler>
+          </View>
+        </View>
+      </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 

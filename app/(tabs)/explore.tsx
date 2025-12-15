@@ -7,6 +7,7 @@ import { useScrollToTop } from "@react-navigation/native";
 import { Session } from "@supabase/supabase-js";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -224,70 +225,19 @@ export default function DashboardScreen() {
   );
 
   useEffect(() => {
-    // #region agent log
-    fetch("http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        location: "explore.tsx:144",
-        message: "useEffect for fetchPhotos triggered",
-        data: { hasSession: !!session, fetchPhotosRef: typeof fetchPhotos },
-        timestamp: Date.now(),
-        sessionId: "debug-session",
-        runId: "run1",
-        hypothesisId: "B",
-      }),
-    }).catch(() => {});
-    // #endregion
     if (session) {
       fetchPhotos();
     }
   }, [session, fetchPhotos]);
 
-  // Fetch friends' recaps when month is revealed
+  // Fetch friends' recaps (always, we handle reveal in UI)
   useEffect(() => {
-    // #region agent log
-    fetch("http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        location: "explore.tsx:151",
-        message: "useEffect for friends recaps triggered",
-        data: {
-          isRevealed,
-          hasSession: !!session,
-          friendsCount: friends?.length || 0,
-        },
-        timestamp: Date.now(),
-        sessionId: "debug-session",
-        runId: "run1",
-        hypothesisId: "A",
-      }),
-    }).catch(() => {});
-    // #endregion
     const fetchFriendsRecaps = async () => {
-      if (isRevealed && session) {
+      if (session) {
         setLoadingFriendsRecaps(true);
         try {
           const recaps = await getFriendsRecaps();
-          // #region agent log
-          fetch(
-            "http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7",
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                location: "explore.tsx:157",
-                message: "Friends recaps fetched",
-                data: { recapsCount: recaps.length },
-                timestamp: Date.now(),
-                sessionId: "debug-session",
-                runId: "run1",
-                hypothesisId: "A",
-              }),
-            }
-          ).catch(() => {});
-          // #endregion
+          console.log("recaps", recaps);
           setFriendsRecaps(recaps);
         } catch (error) {
           console.error("Error fetching friends' recaps:", error);
@@ -301,12 +251,12 @@ export default function DashboardScreen() {
 
     fetchFriendsRecaps();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRevealed, session, friends?.length]);
+  }, [session, friends?.length]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await fetchPhotos(true);
-    if (isRevealed && session) {
+    if (session) {
       const recaps = await getFriendsRecaps();
       setFriendsRecaps(recaps);
     }
@@ -447,32 +397,28 @@ export default function DashboardScreen() {
   const renderPhoto = ({ item, index }: { item: PhotoItem; index: number }) => {
     return (
       <View style={styles.slidePhotoWrapper}>
-        {isRevealed ? (
-          <>
-            <Image
-              source={{ uri: item.url }}
-              style={styles.slidePhoto}
-              contentFit="cover"
-              onError={(error) =>
-                console.log("Image load error:", error, item.url)
-              }
-              onLoad={() => console.log("Image loaded successfully:", index)}
+        <Image
+          source={{ uri: item.url }}
+          style={styles.slidePhoto}
+          contentFit="cover"
+          blurRadius={isRevealed ? 0 : 100}
+          onError={(error) => console.log("Image load error:", error, item.url)}
+        />
+        {isRevealed && item.created_at && (
+          <View style={styles.dateOverlay}>
+            <Text style={styles.dateText}>
+              {formatPhotoDate(item.created_at)}
+            </Text>
+          </View>
+        )}
+        {!isRevealed && (
+          <View style={styles.lockOverlay}>
+            <View style={styles.lockOverlayBackground} />
+            <Ionicons
+              name="lock-closed"
+              size={32}
+              color={Colors.border.default}
             />
-            {item.created_at && (
-              <View style={styles.dateOverlay}>
-                <Text style={styles.dateText}>
-                  {formatPhotoDate(item.created_at)}
-                </Text>
-              </View>
-            )}
-          </>
-        ) : (
-          <View style={styles.hiddenPhoto}>
-            <LinearGradient
-              colors={Colors.gradients.hiddenPhoto}
-              style={StyleSheet.absoluteFill}
-            />
-            <Ionicons name="eye-off" size={48} color={Colors.border.muted} />
           </View>
         )}
       </View>
@@ -514,12 +460,23 @@ export default function DashboardScreen() {
           source={{ uri: photo.url }}
           style={styles.friendSlidePhoto}
           contentFit="cover"
+          blurRadius={isRevealed ? 0 : 100}
         />
-        {photo.created_at && (
+        {isRevealed && photo.created_at && (
           <View style={styles.dateOverlay}>
             <Text style={styles.dateText}>
               {formatPhotoDate(photo.created_at)}
             </Text>
+          </View>
+        )}
+        {!isRevealed && (
+          <View style={styles.lockOverlay}>
+            <View style={styles.lockOverlayBackground} />
+            <Ionicons
+              name="lock-closed"
+              size={28}
+              color={Colors.border.default}
+            />
           </View>
         )}
       </View>
@@ -528,7 +485,7 @@ export default function DashboardScreen() {
 
   const onFriendScroll =
     (friendId: string) => (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const slideSize = SCREEN_WIDTH - 32;
+      const slideSize = SCREEN_WIDTH - 64; // Account for section padding (32) + card padding (32)
       const index = Math.round(event.nativeEvent.contentOffset.x / slideSize);
       setFriendPhotoIndices((prev) => ({
         ...prev,
@@ -540,6 +497,7 @@ export default function DashboardScreen() {
     const friendName =
       item.friend.profiles.display_name || item.friend.profiles.username;
     const friendId = item.friend.friend_id;
+    const friendUsername = item.friend.profiles.username;
     const currentIndex = friendPhotoIndices[friendId] || 0;
 
     return (
@@ -557,7 +515,7 @@ export default function DashboardScreen() {
             showsHorizontalScrollIndicator={false}
             onScroll={onFriendScroll(friendId)}
             scrollEventThrottle={16}
-            snapToInterval={SCREEN_WIDTH - 32}
+            snapToInterval={SCREEN_WIDTH - 64}
             decelerationRate="fast"
             contentContainerStyle={styles.friendSlideshowContent}
             scrollEnabled={true}
@@ -579,27 +537,37 @@ export default function DashboardScreen() {
             </View>
           )}
         </View>
-        <View style={styles.friendRecapHeader}>
-          {item.friend.profiles.avatar_url ? (
-            <Image
-              source={{ uri: item.friend.profiles.avatar_url }}
-              style={styles.friendAvatarImage}
-              contentFit="cover"
-            />
-          ) : (
-            <View style={styles.friendAvatar}>
-              <Text style={styles.friendAvatarText}>
-                {friendName.charAt(0).toUpperCase()}
+        <TouchableOpacity
+          style={styles.friendRecapHeaderLink}
+          onPress={() =>
+            router.push({
+              pathname: "/friend-details",
+              params: { friendId, friendName, friendUsername },
+            })
+          }
+        >
+          <View style={styles.friendRecapHeader}>
+            {item.friend.profiles.avatar_url ? (
+              <Image
+                source={{ uri: item.friend.profiles.avatar_url }}
+                style={styles.friendAvatarImage}
+                contentFit="cover"
+              />
+            ) : (
+              <View style={styles.friendAvatar}>
+                <Text style={styles.friendAvatarText}>
+                  {friendName.charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
+            <View style={styles.friendInfo}>
+              <Text style={styles.friendName}>{friendName}</Text>
+              <Text style={styles.friendPhotoCount}>
+                {item.photoCount} {item.photoCount === 1 ? "moment" : "moments"}
               </Text>
             </View>
-          )}
-          <View style={styles.friendInfo}>
-            <Text style={styles.friendName}>{friendName}</Text>
-            <Text style={styles.friendPhotoCount}>
-              {item.photoCount} {item.photoCount === 1 ? "moment" : "moments"}
-            </Text>
           </View>
-        </View>
+        </TouchableOpacity>
       </View>
     );
   };
@@ -643,7 +611,7 @@ export default function DashboardScreen() {
             </View>
             <View style={styles.headerButtons}>
               {/* Debug button to force reveal */}
-              <TouchableOpacity
+              {/* <TouchableOpacity
                 style={[
                   styles.headerButton,
                   isRevealed && styles.headerButtonActive,
@@ -657,7 +625,7 @@ export default function DashboardScreen() {
                     isRevealed ? Colors.text.primary : Colors.accent.primary
                   }
                 />
-              </TouchableOpacity>
+              </TouchableOpacity> */}
             </View>
           </View>
 
@@ -747,7 +715,7 @@ export default function DashboardScreen() {
               />
             </TouchableOpacity>
             {/* Pagination Dots - Absolute positioned above images */}
-            {isRevealed && photos.length > 1 && (
+            {photos.length > 1 && (
               <View style={styles.paginationContainer}>
                 {photos.map((_, index) => (
                   <View
@@ -776,7 +744,7 @@ export default function DashboardScreen() {
         )}
 
         {/* Friends Recaps Section */}
-        {isRevealed && friends && friends.length > 0 && (
+        {friends && friends.length > 0 && (
           <View style={styles.friendsRecapsSection}>
             <View style={styles.friendsRecapsHeader}>
               <Text style={styles.friendsRecapsTitle}>
@@ -999,7 +967,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background.black,
   },
   slidePhoto: {
-    width: SCREEN_WIDTH - 32,
+    width: "100%",
     height: (SCREEN_WIDTH - 32) * 1.25,
   },
   dateOverlay: {
@@ -1023,6 +991,19 @@ const styles = StyleSheet.create({
     height: "100%",
     justifyContent: "center",
     alignItems: "center",
+  },
+  lockOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  lockOverlayBackground: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0, 0, 0, 0.9)",
   },
   slideshowMenuButton: {
     position: "absolute",
@@ -1148,6 +1129,9 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     fontFamily: "InstrumentSerif_400Regular_Italic",
   },
+  friendRecapHeaderLink: {
+    marginTop: 16,
+  },
   friendsRecapsSubtitle: {
     fontSize: 14,
     color: Colors.text.mutedDark,
@@ -1171,7 +1155,6 @@ const styles = StyleSheet.create({
   friendRecapHeader: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 16,
   },
   friendAvatar: {
     width: 48,
@@ -1216,15 +1199,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
   },
   friendSlidePhotoWrapper: {
-    width: SCREEN_WIDTH - 32,
+    width: SCREEN_WIDTH - 64, // Account for section padding (32) + card padding (32)
     aspectRatio: 4 / 5,
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: Colors.background.black,
   },
   friendSlidePhoto: {
-    width: SCREEN_WIDTH - 32,
-    height: (SCREEN_WIDTH - 32) * 1.25,
+    width: "100%",
+    height: (SCREEN_WIDTH - 64) * 1.25,
   },
   friendPaginationContainer: {
     position: "absolute",

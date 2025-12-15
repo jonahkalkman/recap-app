@@ -1,8 +1,12 @@
 import { Colors } from "@/constants/colors";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useScrollToTop } from "@react-navigation/native";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
+import * as Updates from "expo-updates";
+import { useRef } from "react";
 import {
   Alert,
   ScrollView,
@@ -12,8 +16,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRef } from "react";
-import { useScrollToTop } from "@react-navigation/native";
 
 export default function SettingsScreen() {
   const scrollRef = useRef<ScrollView>(null);
@@ -26,7 +28,23 @@ export default function SettingsScreen() {
         text: "Log Out",
         style: "destructive",
         onPress: async () => {
-          await supabase.auth.signOut();
+          try {
+            // Sign out from Supabase
+            await supabase.auth.signOut({ scope: "local" });
+            // Clear only Supabase auth keys from AsyncStorage
+            const keys = await AsyncStorage.getAllKeys();
+            const supabaseKeys = keys.filter((key) =>
+              key.startsWith("supabase")
+            );
+            if (supabaseKeys.length > 0) {
+              await AsyncStorage.multiRemove(supabaseKeys);
+            }
+            // Reload the app to reset all state
+            await Updates.reloadAsync();
+          } catch (err) {
+            // AuthSessionMissingError is fine - user is already logged out
+            console.log("Sign out:", err);
+          }
         },
       },
     ]);

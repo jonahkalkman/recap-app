@@ -15,12 +15,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       projectId: "18151fa3-8ed9-44d7-8e97-332849cbe565",
     },
   },
+  updates: {
+    url: "https://u.expo.dev/18151fa3-8ed9-44d7-8e97-332849cbe565",
+  },
+  runtimeVersion: {
+    policy: "appVersion",
+  },
   userInterfaceStyle: "automatic",
   newArchEnabled: true,
   ios: {
     supportsTablet: false,
     bundleIdentifier: "com.recapsocial.app",
-    buildNumber: "2",
+    buildNumber: "3",
   },
   android: {
     package: "com.recapsocial.app",

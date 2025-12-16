@@ -237,7 +237,6 @@ export default function DashboardScreen() {
         setLoadingFriendsRecaps(true);
         try {
           const recaps = await getFriendsRecaps();
-          console.log("recaps", recaps);
           setFriendsRecaps(recaps);
         } catch (error) {
           console.error("Error fetching friends' recaps:", error);
@@ -258,6 +257,7 @@ export default function DashboardScreen() {
     await fetchPhotos(true);
     if (session) {
       const recaps = await getFriendsRecaps();
+      console.log("recaps", recaps.length);
       setFriendsRecaps(recaps);
     }
     setRefreshing(false);

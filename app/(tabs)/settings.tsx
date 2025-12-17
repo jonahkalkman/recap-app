@@ -50,23 +50,6 @@ export default function SettingsScreen() {
     ]);
   };
 
-  const handleRemoveAccount = () => {
-    Linking.openURL("mailto:info@getrecap.app?subject=Account Removal Request");
-  };
-
-  const handleTermsAndConditions = () => {
-    // TODO: Add Terms and Conditions URL
-    Alert.alert(
-      "Terms and Conditions",
-      "Terms and Conditions page coming soon."
-    );
-  };
-
-  const handleAboutUs = () => {
-    // TODO: Add About Us URL
-    Alert.alert("About Us", "About Us page coming soon.");
-  };
-
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
@@ -101,7 +84,11 @@ export default function SettingsScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.menuItem}
-            onPress={handleRemoveAccount}
+            onPress={() =>
+              Linking.openURL(
+                "mailto:support@recaplater.com?subject=Account Removal Request"
+              )
+            }
           >
             <View style={styles.menuItemLeft}>
               <View style={styles.menuIcon}>
@@ -121,7 +108,7 @@ export default function SettingsScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.menuItem}
-            onPress={handleTermsAndConditions}
+            onPress={() => Linking.openURL("https://recaplater.com/terms")}
           >
             <View style={styles.menuItemLeft}>
               <View style={styles.menuIcon}>
@@ -139,7 +126,10 @@ export default function SettingsScreen() {
               color={Colors.text.secondary}
             />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.menuItem} onPress={handleAboutUs}>
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => Linking.openURL("https://recaplater.com/about")}
+          >
             <View style={styles.menuItemLeft}>
               <View style={styles.menuIcon}>
                 <Ionicons
@@ -177,7 +167,7 @@ export default function SettingsScreen() {
 
         {/* App Info */}
         <View style={styles.appInfo}>
-          <Text style={styles.appName}>RECAP</Text>
+          <Text style={styles.appName}>Recap</Text>
           <Text style={styles.appVersion}>Version 1.0.0</Text>
         </View>
       </ScrollView>

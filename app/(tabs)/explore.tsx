@@ -84,7 +84,11 @@ export default function DashboardScreen() {
 
   useScrollToTop(scrollViewRef);
 
-  const { getFriendsRecaps, friends } = useFriends(session?.user?.id);
+  const {
+    getFriendsRecaps,
+    friends,
+    refresh: refreshFriends,
+  } = useFriends(session?.user?.id);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -256,13 +260,16 @@ export default function DashboardScreen() {
     setRefreshing(true);
     await fetchPhotos(true);
     if (session) {
-      const recaps = await getFriendsRecaps();
+      // Refresh friends list first to ensure we have the latest data
+      const updatedFriends = await refreshFriends();
+      // Use the updated friends directly to avoid stale closure issues
+      const recaps = await getFriendsRecaps(updatedFriends);
       console.log("recaps", recaps.length);
       setFriendsRecaps(recaps);
     }
     setRefreshing(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchPhotos, isRevealed, session]);
+  }, [fetchPhotos, isRevealed, session, refreshFriends, getFriendsRecaps]);
 
   const handleDeleteRecap = async () => {
     if (!session?.user?.id || photos.length === 0) return;

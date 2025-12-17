@@ -845,17 +845,6 @@ export default function ProfileScreen() {
                 />
                 <Text style={styles.shareButtonText}>Share Profile</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.shareButton}
-                onPress={copyUsername}
-              >
-                <Ionicons
-                  name="copy-outline"
-                  size={20}
-                  color={Colors.accent.primary}
-                />
-                <Text style={styles.shareButtonText}>Copy Username</Text>
-              </TouchableOpacity>
             </View>
           </View>
         </View>

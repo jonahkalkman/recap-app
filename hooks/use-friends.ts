@@ -32,21 +32,6 @@ export interface FriendRecap {
 }
 
 export function useFriends(userId: string | undefined) {
-  // #region agent log
-  fetch("http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      location: "use-friends.ts:33",
-      message: "useFriends hook called",
-      data: { userId: userId || "none" },
-      timestamp: Date.now(),
-      sessionId: "debug-session",
-      runId: "run1",
-      hypothesisId: "E",
-    }),
-  }).catch(() => {});
-  // #endregion
   const [friends, setFriends] = useState<Friend[]>([]);
   const [pendingRequests, setPendingRequests] = useState<FriendRequest[]>([]);
   const [sentRequests, setSentRequests] = useState<string[]>([]);
@@ -54,7 +39,7 @@ export function useFriends(userId: string | undefined) {
   const [error, setError] = useState<string | null>(null);
 
   // Fetch all accepted friends
-  const fetchFriends = useCallback(async () => {
+  const fetchFriends = useCallback(async (): Promise<Friend[] | undefined> => {
     if (!userId) return;
 
     try {
@@ -101,29 +86,12 @@ export function useFriends(userId: string | undefined) {
           profiles: f.profiles,
         })),
       ];
-
-      // #region agent log
-      fetch(
-        "http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            location: "use-friends.ts:89",
-            message: "setFriends called",
-            data: { friendsCount: allFriends.length },
-            timestamp: Date.now(),
-            sessionId: "debug-session",
-            runId: "run1",
-            hypothesisId: "D",
-          }),
-        }
-      ).catch(() => {});
-      // #endregion
       setFriends(allFriends);
+      return allFriends;
     } catch (err) {
       console.error("Error:", err);
       setError("Failed to fetch friends");
+      return;
     }
   }, [userId]);
 
@@ -299,97 +267,103 @@ export function useFriends(userId: string | undefined) {
   };
 
   // Get friends' recaps (photos) for current month
-  const getFriendsRecaps = useCallback(async (): Promise<FriendRecap[]> => {
-    if (!friends.length) return [];
+  const getFriendsRecaps = useCallback(
+    async (friendsToUse?: Friend[]): Promise<FriendRecap[]> => {
+      const friendsList = friendsToUse || friends;
+      console.log("getFriendsRecaps called");
+      console.log("friends", friendsList.length);
+      if (!friendsList.length) return [];
 
-    try {
-      // Get current month and year
-      const now = new Date();
-      const month = now.getMonth() + 1; // 1-12
-      const year = now.getFullYear();
+      try {
+        // Get current month and year
+        const now = new Date();
+        const month = now.getMonth() + 1; // 1-12
+        const year = now.getFullYear();
 
-      const recaps = await Promise.all(
-        friends.map(async (friend) => {
-          // Find recap for current month
-          const { data: recap, error: recapError } = await supabase
-            .from("recaps")
-            .select("id")
-            .eq("user_id", friend.friend_id)
-            .eq("month", month)
-            .eq("year", year)
-            .single();
+        const recaps = await Promise.all(
+          friendsList.map(async (friend) => {
+            // Find recap for current month
+            const { data: recap, error: recapError } = await supabase
+              .from("recaps")
+              .select("id")
+              .eq("user_id", friend.friend_id)
+              .eq("month", month)
+              .eq("year", year)
+              .single();
 
-          if (recapError || !recap) {
-            return {
-              friend,
-              photos: [],
-              photoCount: 0,
-            };
-          }
-
-          // Get all photos for this recap from database
-          const { data: photosData, error: photosError } = await supabase
-            .from("photos")
-            .select("storage_path, created_at")
-            .eq("recap_id", recap.id)
-            .order("created_at", { ascending: false });
-
-          if (photosError || !photosData || photosData.length === 0) {
-            return {
-              friend,
-              photos: [],
-              photoCount: 0,
-            };
-          }
-
-          // Get signed URLs for each photo
-          const photoPromises = photosData.map(
-            async (
-              photo
-            ): Promise<{
-              name: string;
-              url: string;
-              created_at?: string;
-            } | null> => {
-              const { data: signedUrlData, error: urlError } =
-                await supabase.storage
-                  .from("photos")
-                  .createSignedUrl(photo.storage_path, 60 * 60 * 24 * 7); // 7 days
-
-              if (urlError) {
-                console.error("Error creating signed URL:", urlError);
-                return null;
-              }
-
-              const fileName = photo.storage_path.split("/").pop() || "";
-
+            if (recapError || !recap) {
               return {
-                name: fileName,
-                url: signedUrlData.signedUrl,
-                created_at: photo.created_at || undefined,
+                friend,
+                photos: [],
+                photoCount: 0,
               };
             }
-          );
 
-          const photos = (await Promise.all(photoPromises)).filter(
-            (p): p is { name: string; url: string; created_at?: string } =>
-              p !== null
-          );
+            // Get all photos for this recap from database
+            const { data: photosData, error: photosError } = await supabase
+              .from("photos")
+              .select("storage_path, created_at")
+              .eq("recap_id", recap.id)
+              .order("created_at", { ascending: false });
 
-          return {
-            friend,
-            photos,
-            photoCount: photos.length,
-          };
-        })
-      );
+            if (photosError || !photosData || photosData.length === 0) {
+              return {
+                friend,
+                photos: [],
+                photoCount: 0,
+              };
+            }
 
-      return recaps.filter((r) => r.photoCount > 0) as FriendRecap[];
-    } catch (err) {
-      console.error("Error:", err);
-      return [];
-    }
-  }, [friends]);
+            // Get signed URLs for each photo
+            const photoPromises = photosData.map(
+              async (
+                photo
+              ): Promise<{
+                name: string;
+                url: string;
+                created_at?: string;
+              } | null> => {
+                const { data: signedUrlData, error: urlError } =
+                  await supabase.storage
+                    .from("photos")
+                    .createSignedUrl(photo.storage_path, 60 * 60 * 24 * 7); // 7 days
+
+                if (urlError) {
+                  console.error("Error creating signed URL:", urlError);
+                  return null;
+                }
+
+                const fileName = photo.storage_path.split("/").pop() || "";
+
+                return {
+                  name: fileName,
+                  url: signedUrlData.signedUrl,
+                  created_at: photo.created_at || undefined,
+                };
+              }
+            );
+
+            const photos = (await Promise.all(photoPromises)).filter(
+              (p): p is { name: string; url: string; created_at?: string } =>
+                p !== null
+            );
+
+            return {
+              friend,
+              photos,
+              photoCount: photos.length,
+            };
+          })
+        );
+
+        return recaps.filter((r) => r.photoCount > 0) as FriendRecap[];
+      } catch (err) {
+        console.error("Error:", err);
+        return [];
+      }
+    },
+    [friends]
+  );
 
   // Check if user is already a friend or has pending request
   const getFriendshipStatus = (
@@ -416,7 +390,7 @@ export function useFriends(userId: string | undefined) {
       body: JSON.stringify({
         location: "use-friends.ts:333",
         message: "Initial fetch useEffect triggered",
-        data: { hasUserId: !!userId, friendsCount: friends.length },
+        data: { hasUserId: !!userId },
         timestamp: Date.now(),
         sessionId: "debug-session",
         runId: "run1",
@@ -452,12 +426,13 @@ export function useFriends(userId: string | undefined) {
     removeFriend,
     getFriendsRecaps,
     getFriendshipStatus,
-    refresh: async () => {
-      await Promise.all([
+    refresh: async (): Promise<Friend[]> => {
+      const [updatedFriends] = await Promise.all([
         fetchFriends(),
         fetchPendingRequests(),
         fetchSentRequests(),
       ]);
+      return updatedFriends || friends;
     },
   };
 }

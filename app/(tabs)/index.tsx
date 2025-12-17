@@ -308,12 +308,6 @@ export default function CameraScreen() {
     setZoomLevel((current) => (current === "1x" ? "0.5x" : "1x"));
   };
 
-  // Map zoom level to actual camera zoom value
-  // On iOS: 0 = widest (ultra-wide/0.5x), higher values zoom in
-  const getZoomValue = () => {
-    return zoomLevel === "0.5x" ? 0 : 0.1;
-  };
-
   if (!permission) {
     return (
       <View style={styles.container}>
@@ -364,7 +358,12 @@ export default function CameraScreen() {
                 style={styles.camera}
                 facing={facing}
                 flash={flash}
-                zoom={getZoomValue()}
+                zoom={0}
+                selectedLens={
+                  zoomLevel === "0.5x"
+                    ? "Back Ultra Wide Camera"
+                    : "Back Camera"
+                }
               >
                 {/* Flash effect */}
                 <Animated.View

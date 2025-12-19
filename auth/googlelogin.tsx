@@ -74,7 +74,7 @@ export default function LoginScreen() {
           By continuing you agree to our{" "}
           <Text
             onPress={() => {
-              Linking.openURL("https://www.google.com");
+              Linking.openURL("https://recaplater.com/terms");
             }}
             style={styles.termsLink}
           >

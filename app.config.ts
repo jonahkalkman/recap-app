@@ -27,6 +27,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supportsTablet: false,
     bundleIdentifier: "com.recapsocial.app",
     buildNumber: "3",
+    infoPlist: {
+      NSCameraUsageDescription:
+        "This app needs access to your camera to capture photos and videos for your recaps.",
+    },
   },
   android: {
     package: "com.recapsocial.app",
@@ -46,6 +50,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     "expo-router",
+    "expo-apple-authentication",
     [
       "expo-splash-screen",
       {

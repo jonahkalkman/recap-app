@@ -6,6 +6,7 @@ import * as WebBrowser from "expo-web-browser";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { supabase } from "../lib/supabase";
+import AppleLogin from "./appleLogin";
 
 const redirectTo = Linking.createURL("auth/callback");
 
@@ -57,12 +58,13 @@ export default function LoginScreen() {
       </View>
 
       <View style={styles.buttonContainer}>
+        <AppleLogin />
         <TouchableOpacity
           style={styles.outlineButton}
           onPress={() => signInWithProvider("google")}
           activeOpacity={0.8}
         >
-          <Ionicons name="logo-google" size={20} color={Colors.text.black} />
+          <Ionicons name="logo-google" size={16} color={Colors.text.black} />
           <Text style={styles.outlineButtonText}>Continue with Google</Text>
         </TouchableOpacity>
       </View>
@@ -140,19 +142,20 @@ const styles = StyleSheet.create({
   },
   outlineButton: {
     backgroundColor: Colors.background.white,
-    borderRadius: 16,
-    paddingVertical: 16,
+    borderRadius: 12,
     paddingHorizontal: 24,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
+    gap: 4,
     borderWidth: 2,
     borderColor: Colors.text.black,
+    width: "100%",
+    height: 50,
   },
   outlineButtonText: {
     color: Colors.text.black,
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "600",
   },
   footer: {

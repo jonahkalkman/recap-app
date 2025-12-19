@@ -26,7 +26,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     supportsTablet: false,
     bundleIdentifier: "com.recapsocial.app",
-    buildNumber: "3",
+    buildNumber: "4",
     infoPlist: {
       NSCameraUsageDescription:
         "This app needs access to your camera to capture photos and videos for your recaps.",

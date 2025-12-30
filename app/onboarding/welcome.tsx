@@ -29,9 +29,6 @@ export default function WelcomeScreen() {
             </Text>
           </View>
 
-          {/* <View style={styles.iconContainer}>
-            <Ionicons name="camera" size={80} color={Colors.accent.active} />
-          </View> */}
           <Image
             contentFit="contain"
             source={require("../../assets/images/welcome.png")}
@@ -140,5 +137,3 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
 });
-
-

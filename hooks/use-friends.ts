@@ -383,21 +383,7 @@ export function useFriends(userId: string | undefined) {
 
   // Initial fetch
   useEffect(() => {
-    // #region agent log
-    fetch("http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        location: "use-friends.ts:333",
-        message: "Initial fetch useEffect triggered",
-        data: { hasUserId: !!userId },
-        timestamp: Date.now(),
-        sessionId: "debug-session",
-        runId: "run1",
-        hypothesisId: "C",
-      }),
-    }).catch(() => {});
-    // #endregion
+
     const fetchAll = async () => {
       setLoading(true);
       await Promise.all([

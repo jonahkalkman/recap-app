@@ -330,7 +330,7 @@ export default function CameraScreen() {
               style={styles.permissionButton}
               onPress={requestPermission}
             >
-              <Text style={styles.permissionButtonText}>Grant Permission</Text>
+              <Text style={styles.permissionButtonText}>Continue</Text>
             </TouchableOpacity>
           </View>
         </SafeAreaView>

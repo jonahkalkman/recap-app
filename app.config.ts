@@ -26,10 +26,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     supportsTablet: false,
     bundleIdentifier: "com.recapsocial.app",
-    buildNumber: "4",
+    buildNumber: "5",
     infoPlist: {
       NSCameraUsageDescription:
-        "This app needs access to your camera to capture photos and videos for your recaps.",
+        "The app uses your camera to take photos that are added to your personal monthly recap, which is revealed to you at the end of each month.",
     },
   },
   android: {
@@ -63,6 +63,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         },
       },
     ],
+    "expo-localization",
   ],
   experiments: {
     typedRoutes: true,

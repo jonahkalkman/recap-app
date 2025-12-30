@@ -43,21 +43,6 @@ interface TimeLeft {
 }
 
 export default function DashboardScreen() {
-  // #region agent log
-  fetch("http://127.0.0.1:7242/ingest/e3cc1c57-319b-41d9-bd9e-95cec54498a7", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      location: "explore.tsx:37",
-      message: "DashboardScreen render",
-      data: {},
-      timestamp: Date.now(),
-      sessionId: "debug-session",
-      runId: "run1",
-      hypothesisId: "F",
-    }),
-  }).catch(() => {});
-  // #endregion
   const [session, setSession] = useState<Session | null>(null);
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -651,9 +636,9 @@ export default function DashboardScreen() {
                     size={32}
                     color={Colors.background.surface}
                   />
-                  <Text style={styles.revealedTitle}>Recap Revealed!</Text>
+                  <Text style={styles.revealedTitle}>Recap revealed!</Text>
                   <Text style={styles.revealedSubtitle}>
-                    Your {photos.length} moments from this month
+                    Your {photos.length} moments from {getCurrentMonth()}
                   </Text>
                 </View>
               ) : (

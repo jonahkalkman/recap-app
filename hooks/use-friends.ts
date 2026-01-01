@@ -266,19 +266,23 @@ export function useFriends(userId: string | undefined) {
     }
   };
 
-  // Get friends' recaps (photos) for current month
+  // Get friends' recaps (photos) for specified month
   const getFriendsRecaps = useCallback(
-    async (friendsToUse?: Friend[]): Promise<FriendRecap[]> => {
+    async (
+      friendsToUse?: Friend[],
+      targetMonth?: number,
+      targetYear?: number
+    ): Promise<FriendRecap[]> => {
       const friendsList = friendsToUse || friends;
       console.log("getFriendsRecaps called");
       console.log("friends", friendsList.length);
       if (!friendsList.length) return [];
 
       try {
-        // Get current month and year
+        // Get month and year to fetch (default to current month)
         const now = new Date();
-        const month = now.getMonth() + 1; // 1-12
-        const year = now.getFullYear();
+        const month = targetMonth ?? now.getMonth() + 1; // 1-12
+        const year = targetYear ?? now.getFullYear();
 
         const recaps = await Promise.all(
           friendsList.map(async (friend) => {

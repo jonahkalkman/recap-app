@@ -63,6 +63,9 @@ export default function DashboardScreen() {
   const [isScrollingHorizontally, setIsScrollingHorizontally] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [viewingMonth, setViewingMonth] = useState<"current" | "last">(
+    "current"
+  );
   const flatListRef = useRef<FlatList>(null);
   const scrollViewRef = useRef<ScrollView>(null);
   const friendFlatListRefs = useRef<Record<string, FlatList>>({});
@@ -81,13 +84,66 @@ export default function DashboardScreen() {
     });
   }, []);
 
-  // Countdown timer
+  // Determine if we should show last month by default (first 4 days of month)
+  useEffect(() => {
+    const now = new Date();
+    const dayOfMonth = now.getDate();
+    if (dayOfMonth <= 4) {
+      setViewingMonth("last");
+    } else {
+      setViewingMonth("current");
+    }
+  }, []);
+
+  // Helper functions to get month/year for viewing
+  const getViewingMonthYear = useCallback(() => {
+    const now = new Date();
+    if (viewingMonth === "last") {
+      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      return {
+        month: lastMonth.getMonth() + 1,
+        year: lastMonth.getFullYear(),
+      };
+    }
+    return {
+      month: now.getMonth() + 1,
+      year: now.getFullYear(),
+    };
+  }, [viewingMonth]);
+
+  const getCurrentMonthYear = useCallback(() => {
+    const now = new Date();
+    return {
+      month: now.getMonth() + 1,
+      year: now.getFullYear(),
+    };
+  }, []);
+
+  const getLastMonthYear = useCallback(() => {
+    const now = new Date();
+    const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    return {
+      month: lastMonth.getMonth() + 1,
+      year: lastMonth.getFullYear(),
+    };
+  }, []);
+
+  // Countdown timer - only for current month
   useEffect(() => {
     const calculateTimeLeft = () => {
       const now = new Date();
+      const { month, year } = getViewingMonthYear();
+
+      // If viewing last month, recap is always revealed
+      if (viewingMonth === "last") {
+        setIsRevealed(true);
+        return { days: 0, hours: 0, minutes: 0, seconds: 0 };
+      }
+
+      // For current month, calculate countdown to end of month
       const endOfMonth = new Date(
-        now.getFullYear(),
-        now.getMonth() + 1,
+        year,
+        month, // month is 1-12, so this gives us the next month
         0,
         23,
         59,
@@ -96,10 +152,14 @@ export default function DashboardScreen() {
       );
       const difference = endOfMonth.getTime() - now.getTime();
 
+      // Only reveal if we've passed the end of the month
       if (difference <= 0) {
         setIsRevealed(true);
         return { days: 0, hours: 0, minutes: 0, seconds: 0 };
       }
+
+      // Current month is still locked until end of month
+      setIsRevealed(false);
 
       return {
         days: Math.floor(difference / (1000 * 60 * 60 * 24)),
@@ -116,17 +176,18 @@ export default function DashboardScreen() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, []);
+  }, [viewingMonth, getViewingMonthYear]);
 
   const fetchPhotos = useCallback(
-    async (isRefresh = false) => {
+    async (isRefresh = false, targetMonth?: number, targetYear?: number) => {
       if (!session?.user?.id) return;
 
       try {
-        // Get current month and year
-        const now = new Date();
-        const month = now.getMonth() + 1; // 1-12
-        const year = now.getFullYear();
+        // Get month and year to fetch
+        const { month, year } =
+          targetMonth && targetYear
+            ? { month: targetMonth, year: targetYear }
+            : getViewingMonthYear();
 
         // Find recap for current month
         const { data: recap, error: recapError } = await supabase
@@ -210,14 +271,26 @@ export default function DashboardScreen() {
         }
       }
     },
-    [session]
+    [session, getViewingMonthYear]
   );
 
   useEffect(() => {
     if (session) {
       fetchPhotos();
     }
-  }, [session, fetchPhotos]);
+  }, [session, fetchPhotos, viewingMonth]);
+
+  // Scroll to beginning when switching months
+  useEffect(() => {
+    // Use a small delay to ensure the FlatList is ready
+    const timer = setTimeout(() => {
+      if (flatListRef.current) {
+        flatListRef.current.scrollToOffset({ offset: 0, animated: false });
+      }
+    }, 100);
+
+    return () => clearTimeout(timer);
+  }, [viewingMonth]);
 
   // Fetch friends' recaps (always, we handle reveal in UI)
   useEffect(() => {
@@ -225,7 +298,8 @@ export default function DashboardScreen() {
       if (session) {
         setLoadingFriendsRecaps(true);
         try {
-          const recaps = await getFriendsRecaps();
+          const { month, year } = getViewingMonthYear();
+          const recaps = await getFriendsRecaps(undefined, month, year);
           setFriendsRecaps(recaps);
         } catch (error) {
           console.error("Error fetching friends' recaps:", error);
@@ -239,7 +313,7 @@ export default function DashboardScreen() {
 
     fetchFriendsRecaps();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, friends?.length]);
+  }, [session, friends?.length, viewingMonth, getViewingMonthYear]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -248,23 +322,29 @@ export default function DashboardScreen() {
       // Refresh friends list first to ensure we have the latest data
       const updatedFriends = await refreshFriends();
       // Use the updated friends directly to avoid stale closure issues
-      const recaps = await getFriendsRecaps(updatedFriends);
+      const { month, year } = getViewingMonthYear();
+      const recaps = await getFriendsRecaps(updatedFriends, month, year);
       console.log("recaps", recaps.length);
       setFriendsRecaps(recaps);
     }
     setRefreshing(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchPhotos, isRevealed, session, refreshFriends, getFriendsRecaps]);
+  }, [
+    fetchPhotos,
+    isRevealed,
+    session,
+    refreshFriends,
+    getFriendsRecaps,
+    getViewingMonthYear,
+  ]);
 
   const handleDeleteRecap = async () => {
     if (!session?.user?.id || photos.length === 0) return;
 
     setIsDeleting(true);
     try {
-      // Get current month and year
-      const now = new Date();
-      const month = now.getMonth() + 1;
-      const year = now.getFullYear();
+      // Get month and year for the recap being viewed
+      const { month, year } = getViewingMonthYear();
 
       // Find recap for current month
       const { data: recap, error: recapError } = await supabase
@@ -349,7 +429,17 @@ export default function DashboardScreen() {
   };
 
   const getCurrentMonth = () => {
-    return new Date().toLocaleDateString("en-US", {
+    const { month, year } = getViewingMonthYear();
+    const date = new Date(year, month - 1, 1);
+    return date.toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
+  };
+
+  const getMonthName = (month: number, year: number) => {
+    const date = new Date(year, month - 1, 1);
+    return date.toLocaleDateString("en-US", {
       month: "long",
       year: "numeric",
     });
@@ -621,6 +711,66 @@ export default function DashboardScreen() {
             </View>
           </View>
 
+          {/* Month Tabs - Show only if we're in first 4 days */}
+          {new Date().getDate() <= 4 && (
+            <View style={styles.monthTabsContainer}>
+              <TouchableOpacity
+                style={[
+                  styles.monthTab,
+                  viewingMonth === "last" && styles.monthTabActive,
+                ]}
+                onPress={() => {
+                  // Clear photos and friends recaps immediately to prevent showing old data
+                  setPhotos([]);
+                  setFriendsRecaps([]);
+                  setLoading(true);
+                  setLoadingFriendsRecaps(true);
+                  setCurrentPhotoIndex(0);
+                  setViewingMonth("last");
+                }}
+              >
+                <Text
+                  style={[
+                    styles.monthTabText,
+                    viewingMonth === "last" && styles.monthTabTextActive,
+                  ]}
+                >
+                  {(() => {
+                    const { month, year } = getLastMonthYear();
+                    return getMonthName(month, year);
+                  })()}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.monthTab,
+                  viewingMonth === "current" && styles.monthTabActive,
+                ]}
+                onPress={() => {
+                  // Clear photos and friends recaps immediately to prevent showing old data
+                  setPhotos([]);
+                  setFriendsRecaps([]);
+                  setLoading(true);
+                  setLoadingFriendsRecaps(true);
+                  setCurrentPhotoIndex(0);
+                  setViewingMonth("current");
+                }}
+              >
+                <Text
+                  style={[
+                    styles.monthTabText,
+                    viewingMonth === "current" && styles.monthTabTextActive,
+                  ]}
+                >
+                  {(() => {
+                    const { month, year } = getCurrentMonthYear();
+                    return getMonthName(month, year);
+                  })()}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           {/* Countdown Section */}
           <View style={styles.countdownContainer}>
             <LinearGradient
@@ -666,10 +816,11 @@ export default function DashboardScreen() {
         <View style={styles.slideshowTitleContainer}>
           <Text style={styles.slideshowTitle}>
             Your{" "}
-            {
-              // current month
-              new Date().toLocaleDateString("en-US", { month: "long" })
-            }{" "}
+            {(() => {
+              const { month, year } = getViewingMonthYear();
+              const date = new Date(year, month - 1, 1);
+              return date.toLocaleDateString("en-US", { month: "long" });
+            })()}{" "}
             moments
           </Text>
         </View>
@@ -865,6 +1016,35 @@ const styles = StyleSheet.create({
   },
   headerButtonActive: {
     backgroundColor: Colors.accent.primary,
+  },
+  monthTabsContainer: {
+    flexDirection: "row",
+    marginTop: 16,
+    backgroundColor: Colors.background.surface,
+    borderRadius: 12,
+    padding: 4,
+    gap: 4,
+  },
+  monthTab: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  monthTabActive: {
+    backgroundColor: Colors.background.card,
+  },
+  monthTabText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: Colors.text.mutedDark,
+    fontFamily: "InstrumentSerif_400Regular",
+  },
+  monthTabTextActive: {
+    color: Colors.text.primary,
+    fontWeight: "700",
   },
   countdownContainer: {
     marginTop: 24,

@@ -1,0 +1,22 @@
+{
+  "common": {
+    "getStarted": "Get Started",
+    "back": "Back",
+    "continue": "Continue"
+  },
+  "onboarding": {
+    "welcome": {
+      "title": "Welcome to Recap",
+      "subtitle": "Your personal time capsule for memories",
+      "description": "Capture moments now and rediscover them later. Recap helps you preserve your memories and relive them when the time is right."
+    },
+    "features": {
+      "title": "Features",
+      "description": "Recap helps you preserve your memories and relive them when the time is right."
+    },
+    "complete": {
+      "title": "You're All Set!",
+      "subtitle": "Start capturing your memories and let Recap preserve them for later"
+    }
+  }
+}

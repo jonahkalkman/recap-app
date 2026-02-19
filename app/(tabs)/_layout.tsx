@@ -9,22 +9,37 @@ import { Calendar, Camera, GearSix, Users } from "phosphor-react-native";
 export default function TabLayout() {
   return (
     <Tabs
+      safeAreaInsets={{ bottom: 0, top: 0 }}
       screenOptions={{
         tabBarActiveTintColor: Colors.tabBar.activeTint,
         tabBarInactiveTintColor: Colors.tabBar.inactiveTint,
+        tabBarShowLabel: false,
+        tabBarLabelPosition: "beside-icon",
         headerShown: false,
         tabBarButton: HapticTab,
         tabBarStyle: {
+          position: "absolute",
           backgroundColor: Colors.tabBar.background,
           borderTopWidth: 0,
-          elevation: 0,
-          shadowOpacity: 0,
-          height: 85,
-          paddingTop: 8,
-          paddingHorizontal: 30,
+          paddingTop: 14,
+          paddingBottom: 14,
+          paddingHorizontal: 16,
+          marginHorizontal: 40,
+          bottom: 24,
+          borderRadius: 40,
+          height: 80,
+          overflow: "hidden",
+          // iOS shadow
+          shadowColor: Colors.shadow.default,
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.35,
+          shadowRadius: 12,
+          // Android elevation
+          elevation: 12,
         },
         tabBarItemStyle: {
           paddingHorizontal: 4,
+          justifyContent: "center",
         },
       }}
     >

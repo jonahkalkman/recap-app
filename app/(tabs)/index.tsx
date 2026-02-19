@@ -1,24 +1,21 @@
+import {
+  CameraControls,
+  CameraPermissionView,
+  FlashOverlay,
+  SuccessOverlay,
+  UploadingOverlay,
+} from "@/components/camera";
 import { Colors } from "@/constants/colors";
 import { supabase } from "@/lib/supabase";
 import { Session } from "@supabase/supabase-js";
 import { decode } from "base64-arraybuffer";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
-import * as ImagePicker from "expo-image-picker";
-import {
-  Camera,
-  CameraRotate,
-  Check,
-  ImagesSquareIcon,
-  Lightning,
-} from "phosphor-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
   StyleSheet,
-  Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import {
@@ -187,64 +184,6 @@ export default function CameraScreen() {
     }
   };
 
-  const uploadUriToSupabase = async (uri: string) => {
-    if (!session?.user?.id) {
-      console.error("No user session found");
-      return null;
-    }
-
-    try {
-      setIsUploading(true);
-
-      // Get or create recap for current month
-      const recapId = await getOrCreateRecap(session.user.id);
-      if (!recapId) {
-        console.error("Failed to get or create recap");
-        return null;
-      }
-
-      // Fetch the image and convert to blob
-      const response = await fetch(uri);
-      const blob = await response.blob();
-
-      const fileName = `${session.user.id}/${Date.now()}.jpg`;
-      const storagePath = fileName;
-
-      // Upload to storage
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from("photos")
-        .upload(fileName, blob, {
-          contentType: "image/jpeg",
-          upsert: false,
-        });
-
-      if (uploadError) {
-        console.error("Upload error:", uploadError);
-        return null;
-      }
-
-      // Create photo record in database
-      const { error: photoError } = await supabase.from("photos").insert({
-        recap_id: recapId,
-        storage_path: storagePath,
-        user_id: session.user.id,
-      });
-
-      if (photoError) {
-        console.error("Error creating photo record:", photoError);
-        // Note: Photo is uploaded but not linked. Could add cleanup logic here.
-      }
-
-      console.log("Upload successful:", uploadData);
-      return uploadData;
-    } catch (error) {
-      console.error("Upload failed:", error);
-      return null;
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
   const takePicture = async () => {
     if (!cameraRef.current) return;
 
@@ -266,28 +205,6 @@ export default function CameraScreen() {
       }
     } catch (error) {
       console.error("Failed to take picture:", error);
-    }
-  };
-
-  const pickImage = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 0.8,
-      allowsEditing: true,
-      aspect: [1, 1],
-      base64: true,
-    });
-
-    if (!result.canceled && result.assets[0]) {
-      let uploadResult;
-      if (result.assets[0].base64) {
-        uploadResult = await uploadBase64ToSupabase(result.assets[0].base64);
-      } else {
-        uploadResult = await uploadUriToSupabase(result.assets[0].uri);
-      }
-      if (uploadResult) {
-        triggerSuccess();
-      }
     }
   };
 
@@ -320,33 +237,21 @@ export default function CameraScreen() {
     return (
       <GestureHandlerRootView style={styles.container}>
         <SafeAreaView style={styles.container}>
-          <View style={styles.permissionContainer}>
-            <Camera size={64} color={Colors.text.dark} weight="regular" />
-            <Text style={styles.permissionTitle}>Camera Access Required</Text>
-            <Text style={styles.permissionText}>
-              We need camera access to take photos for your recap.
-            </Text>
-            <TouchableOpacity
-              style={styles.permissionButton}
-              onPress={requestPermission}
-            >
-              <Text style={styles.permissionButtonText}>Continue</Text>
-            </TouchableOpacity>
-          </View>
+          <CameraPermissionView onRequestPermission={requestPermission} />
         </SafeAreaView>
       </GestureHandlerRootView>
     );
   }
 
+  // Tab bar height (80) + bottom offset (24) + extra spacing (16) = 120
+  const tabBarHeight = 80;
+
   return (
     <GestureHandlerRootView style={styles.container}>
-      <SafeAreaView style={styles.container} edges={["top"]}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Recap</Text>
-        </View>
-
-        {/* Camera Preview */}
+      <SafeAreaView
+        style={[styles.container, { paddingBottom: tabBarHeight }]}
+        edges={["top"]}
+      >
         <View style={styles.cameraWrapper}>
           <View style={styles.cameraContainer}>
             <TapGestureHandler
@@ -365,109 +270,25 @@ export default function CameraScreen() {
                     : "Back Camera"
                 }
               >
-                {/* Flash effect */}
-                <Animated.View
-                  style={[styles.flashOverlay, { opacity: flashOpacity }]}
-                  pointerEvents="none"
-                />
+                <FlashOverlay opacity={flashOpacity} />
 
-                {/* Uploading indicator */}
-                {isUploading && (
-                  <View style={styles.uploadingOverlay}>
-                    <ActivityIndicator
-                      size="large"
-                      color={Colors.text.primary}
-                    />
-                    <Text style={styles.uploadingText}>Uploading...</Text>
-                  </View>
-                )}
+                {isUploading && <UploadingOverlay />}
 
-                {/* Success animation */}
                 {showSuccess && (
-                  <Animated.View
-                    style={[
-                      styles.successOverlay,
-                      {
-                        opacity: successOpacity,
-                        transform: [{ scale: successScale }],
-                      },
-                    ]}
-                  >
-                    <View style={styles.successCircle}>
-                      <Check
-                        size={48}
-                        color={Colors.text.primary}
-                        weight="bold"
-                      />
-                    </View>
-                    <Text style={styles.successText}>Photo saved!</Text>
-                  </Animated.View>
+                  <SuccessOverlay
+                    opacity={successOpacity}
+                    scale={successScale}
+                  />
                 )}
 
-                {/* Camera Controls Overlay */}
-                {/* Flash Button - Upper Left */}
-                <TouchableOpacity
-                  style={styles.flashButton}
-                  onPress={toggleFlash}
-                  disabled={isUploading}
-                >
-                  <Lightning
-                    size={24}
-                    color={
-                      flash === "off"
-                        ? Colors.text.primary
-                        : Colors.accent.active
-                    }
-                    weight={flash === "off" ? "regular" : "fill"}
-                  />
-                </TouchableOpacity>
-
-                {/* Zoom Button - Right */}
-                <TouchableOpacity
-                  style={styles.zoomButton}
-                  onPress={toggleZoom}
-                  disabled={isUploading}
-                >
-                  <Text style={styles.zoomText}>{zoomLevel}</Text>
-                </TouchableOpacity>
-
-                {/* Bottom Controls */}
-                <View style={styles.bottomControls}>
-                  {/* Gallery Button - Left */}
-                  <TouchableOpacity
-                    style={styles.flipButton}
-                    onPress={pickImage}
-                    disabled={isUploading}
-                  >
-                    <ImagesSquareIcon
-                      size={24}
-                      color={Colors.text.primary}
-                      weight="regular"
-                    />
-                  </TouchableOpacity>
-
-                  {/* Capture Button - Center */}
-                  <TouchableOpacity
-                    style={styles.captureButtonOuter}
-                    onPress={takePicture}
-                    disabled={isUploading}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.captureButtonInner} />
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.flipButton}
-                    onPress={toggleCameraFacing}
-                    disabled={isUploading}
-                  >
-                    <CameraRotate
-                      size={24}
-                      color={Colors.text.primary}
-                      weight="regular"
-                    />
-                  </TouchableOpacity>
-                </View>
+                <CameraControls
+                  flash={flash}
+                  zoomLevel={zoomLevel}
+                  isUploading={isUploading}
+                  onToggleFlash={toggleFlash}
+                  onToggleZoom={toggleZoom}
+                  onCapture={takePicture}
+                />
               </CameraView>
             </TapGestureHandler>
           </View>
@@ -481,28 +302,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background.primary,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: Colors.text.primary,
-    fontFamily: "InstrumentSerif_400Regular_Italic",
-  },
-  headerSpacer: {
-    width: 40,
   },
   cameraWrapper: {
     flex: 0.95,
@@ -518,136 +317,5 @@ const styles = StyleSheet.create({
   camera: {
     width: "100%",
     height: "100%",
-  },
-  flashButton: {
-    position: "absolute",
-    top: 16,
-    left: 16,
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 10,
-  },
-  zoomButton: {
-    position: "absolute",
-    top: 16,
-    right: 16,
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 10,
-  },
-  bottomControls: {
-    position: "absolute",
-    bottom: 24,
-    left: 0,
-    right: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    zIndex: 10,
-  },
-  flashOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: Colors.background.white,
-  },
-  uploadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: Colors.overlay.darker,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 12,
-  },
-  uploadingText: {
-    color: Colors.text.primary,
-    fontSize: 16,
-    fontWeight: "500",
-  },
-  successOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: Colors.overlay.dark,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 16,
-  },
-  successCircle: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: Colors.accent.primary,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: Colors.shadow.glow,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  successText: {
-    color: Colors.text.primary,
-    fontSize: 20,
-    fontWeight: "600",
-  },
-  flipButton: {
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  zoomText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: Colors.text.primary,
-  },
-  captureButtonOuter: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 4,
-    borderColor: Colors.border.default,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "transparent",
-  },
-  captureButtonInner: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: Colors.background.white,
-  },
-  permissionContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 40,
-    gap: 16,
-  },
-  permissionTitle: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: Colors.text.primary,
-    fontFamily: "InstrumentSerif_400Regular_Italic",
-    marginTop: 8,
-  },
-  permissionText: {
-    fontSize: 16,
-    textAlign: "center",
-    lineHeight: 24,
-    color: Colors.text.secondary,
-  },
-  permissionButton: {
-    paddingHorizontal: 32,
-    paddingVertical: 16,
-    borderRadius: 16,
-    marginTop: 16,
-    backgroundColor: Colors.background.surface,
-  },
-  permissionButtonText: {
-    color: Colors.text.black,
-    fontSize: 16,
-    fontWeight: "600",
   },
 });

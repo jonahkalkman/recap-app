@@ -9,7 +9,7 @@ export const Colors = {
   // ============================================
   background: {
     /** Main app background - dark wine/burgundy */
-    primary: "#271417",
+    primary: "#17100F",
     /** Secondary background for surfaces - dark */
     secondary: "#1a1a1a",
     /** Tertiary background - darkest */
@@ -137,7 +137,7 @@ export const Colors = {
   // ============================================
   tabBar: {
     /** Tab bar background */
-    background: "#271417",
+    background: "#17100F",
     /** Active tab tint */
     activeTint: "#F5F5DE",
     /** Inactive tab tint */

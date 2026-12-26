@@ -1,14 +1,14 @@
-import { Fonts } from "@/constants/typography";
+import Button from "@/components/ui/button";
 import { createRecap } from "@/lib/recaps";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
+import { ArrowRight } from "phosphor-react-native";
 import { Ref, useImperativeHandle, useRef, useState } from "react";
-import { StyleSheet } from "react-native";
 import {
   DurationPicker,
   RecapNameInput,
   RecapSheet,
   RecapSheetRef,
-  SheetButton,
+  SheetStep,
   SheetTitle,
 } from "./RecapSheet";
 
@@ -22,8 +22,6 @@ const DURATION_OPTIONS = [
 ] as const;
 const DURATION_LABELS = DURATION_OPTIONS.map((option) => option.label);
 const DEFAULT_DURATION = 2;
-
-const SNAP_POINTS = ["48%"];
 
 interface Props {
   ref: Ref<RecapSheetRef>;
@@ -80,59 +78,39 @@ export function CreateRecapSheet({ ref, safeBottom, userId, onCreated }: Props) 
     <RecapSheet
       sheetRef={sheetRef}
       safeBottom={safeBottom}
-      snapPoints={SNAP_POINTS}
-      enableDynamicSizing={false}
       onDismiss={reset}
     >
       {step === 1 ? (
-        <>
-          <SheetTitle style={styles.title}>Name your Recap</SheetTitle>
+        <SheetStep key="name">
+          <SheetTitle>Name your Recap</SheetTitle>
           <RecapNameInput
             value={title}
             onChangeText={setTitle}
             onSubmitEditing={goToDuration}
           />
-          <SheetButton
-            label="Continue"
+          <Button
+            iconRight={ArrowRight}
+            title="Continue"
             onPress={goToDuration}
             disabled={!trimmedTitle}
-            style={styles.button}
-            labelStyle={styles.buttonLabel}
           />
-        </>
+        </SheetStep>
       ) : (
-        <>
-          <SheetTitle style={styles.title}>
-            How long should it stay open?
-          </SheetTitle>
+        <SheetStep key="duration">
+          <SheetTitle>How long should it stay open?</SheetTitle>
           <DurationPicker
-            layout="grid"
             options={DURATION_LABELS}
             selectedIndex={selectedDuration}
             onSelect={setSelectedDuration}
           />
-          <SheetButton
-            label="Create Recap"
+          <Button
+            iconRight={ArrowRight}
+            title="Create Recap"
             onPress={handleCreate}
             loading={creating}
-            style={styles.button}
-            labelStyle={styles.buttonLabel}
           />
-        </>
+        </SheetStep>
       )}
     </RecapSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  title: {
-    fontSize: 20,
-    fontFamily: Fonts.serif,
-  },
-  button: {
-    borderWidth: 0,
-  },
-  buttonLabel: {
-    fontSize: 18,
-  },
-});

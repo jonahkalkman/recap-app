@@ -1,42 +1,32 @@
-import { Colors } from "@/constants/colors";
-import { Fonts } from "@/constants/typography";
-import { StyleProp, StyleSheet, Text, TextStyle } from "react-native";
+import Appear from "@/components/ui/appear";
+import { TextStyles } from "@/constants/typography";
+import { StyleSheet, Text } from "react-native";
 
 interface Props {
   title: string;
   subtitle: string;
-  titleStyle?: StyleProp<TextStyle>;
-  subtitleStyle?: StyleProp<TextStyle>;
 }
 
-export default function OnboardingHeading({
-  title,
-  subtitle,
-  titleStyle,
-  subtitleStyle,
-}: Props) {
+export default function OnboardingHeading({ title, subtitle }: Props) {
   return (
-    <>
-      <Text style={[styles.title, titleStyle]}>{title}</Text>
-      <Text style={[styles.subtitle, subtitleStyle]}>{subtitle}</Text>
-    </>
+    <Appear>
+      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.subtitle}>{subtitle}</Text>
+    </Appear>
   );
 }
 
 const styles = StyleSheet.create({
   title: {
-    fontSize: 34,
-    fontWeight: "900",
-    fontFamily: Fonts.serifItalic,
-    color: Colors.text.primary,
-    letterSpacing: 2,
+    ...TextStyles.title,
+    fontSize: 46,
+    lineHeight: 52,
     textAlign: "center",
+    marginBottom: 8,
   },
   subtitle: {
-    fontSize: 18,
-    color: Colors.text.secondary,
+    ...TextStyles.body,
+    fontSize: 17,
     textAlign: "center",
-    fontWeight: "300",
-    lineHeight: 24,
   },
 });

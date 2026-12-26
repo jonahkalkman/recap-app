@@ -1,4 +1,5 @@
 import { Colors } from "@/constants/colors";
+import { TextStyles } from "@/constants/typography";
 import { Check } from "phosphor-react-native";
 import { Animated, StyleSheet, Text, View } from "react-native";
 
@@ -19,7 +20,7 @@ export default function SuccessOverlay({ opacity, scale }: Readonly<Props>) {
       ]}
     >
       <View style={styles.circle}>
-        <Check size={48} color={Colors.text.primary} weight="bold" />
+        <Check size={48} color={Colors.text.dark} weight="bold" />
       </View>
       <Text style={styles.text}>Photo saved!</Text>
     </Animated.View>
@@ -41,15 +42,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent.primary,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: Colors.shadow.glow,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 10,
   },
   text: {
-    color: Colors.text.primary,
-    fontSize: 20,
-    fontWeight: "600",
+    ...TextStyles.heading,
   },
 });

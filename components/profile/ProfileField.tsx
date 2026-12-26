@@ -1,5 +1,7 @@
+import PressableScale from "@/components/ui/pressable-scale";
 import { Colors } from "@/constants/colors";
-import { Ionicons } from "@expo/vector-icons";
+import { CARD_RADIUS } from "@/constants/layout";
+import { Check, PencilSimple, X } from "phosphor-react-native";
 import { PropsWithChildren, useState } from "react";
 import {
   ActivityIndicator,
@@ -7,11 +9,14 @@ import {
   Text,
   TextInput,
   TextInputProps,
-  TouchableOpacity,
   View,
 } from "react-native";
+import Animated, { ZoomIn } from "react-native-reanimated";
 
-function LabeledField({ label, children }: PropsWithChildren<{ label: string }>) {
+function LabeledField({
+  label,
+  children,
+}: PropsWithChildren<{ label: string }>) {
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
@@ -76,10 +81,10 @@ export function EditableField({
   if (!editing) {
     return (
       <LabeledField label={label}>
-        <TouchableOpacity style={styles.row} onPress={startEditing}>
+        <PressableScale style={styles.row} onPress={startEditing}>
           <Text style={styles.value}>{displayValue}</Text>
-          <Ionicons name="pencil" size={18} color={Colors.text.muted} />
-        </TouchableOpacity>
+          <PencilSimple size={18} color={Colors.text.muted} />
+        </PressableScale>
       </LabeledField>
     );
   }
@@ -92,30 +97,48 @@ export function EditableField({
           value={draft}
           onChangeText={setDraft}
           placeholderTextColor={Colors.text.muted}
+          selectionColor={Colors.text.primary}
           autoFocus
           {...inputProps}
         />
-        <TouchableOpacity
-          style={[styles.button, styles.saveButton]}
-          onPress={save}
-          disabled={saving}
-        >
-          {saving ? (
-            <ActivityIndicator size="small" color={Colors.text.primary} />
-          ) : (
-            <Ionicons name="checkmark" size={20} color={Colors.text.primary} />
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.button, styles.cancelButton]}
-          onPress={() => setEditing(false)}
-        >
-          <Ionicons name="close" size={20} color={Colors.text.mutedDark} />
-        </TouchableOpacity>
+        <Animated.View entering={ZoomIn.duration(220)}>
+          <PressableScale
+            style={[styles.button, styles.saveButton]}
+            pressedScale={0.88}
+            accessibilityLabel="Save"
+            onPress={save}
+            disabled={saving}
+          >
+            {saving ? (
+              <ActivityIndicator size="small" color={Colors.text.dark} />
+            ) : (
+              <Check size={20} color={Colors.text.dark} weight="bold" />
+            )}
+          </PressableScale>
+        </Animated.View>
+        <Animated.View entering={ZoomIn.duration(220).delay(50)}>
+          <PressableScale
+            style={[styles.button, styles.cancelButton]}
+            pressedScale={0.88}
+            accessibilityLabel="Cancel"
+            onPress={() => setEditing(false)}
+          >
+            <X size={20} color={Colors.text.primary} weight="bold" />
+          </PressableScale>
+        </Animated.View>
       </View>
     </LabeledField>
   );
 }
+
+const field = {
+  backgroundColor: Colors.background.card,
+  borderRadius: CARD_RADIUS,
+  borderWidth: 1,
+  borderColor: Colors.border.subtle,
+  paddingHorizontal: 18,
+  height: 56,
+} as const;
 
 const styles = StyleSheet.create({
   container: {
@@ -123,25 +146,20 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   label: {
-    fontSize: 12,
-    fontWeight: "600",
+    fontSize: 14,
     color: Colors.text.muted,
     marginBottom: 6,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    marginLeft: 4,
   },
   row: {
+    ...field,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: Colors.background.surfaceLight,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
   },
   value: {
     fontSize: 16,
-    color: Colors.text.dark,
+    color: Colors.text.primary,
   },
   editRow: {
     flexDirection: "row",
@@ -150,25 +168,23 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   input: {
+    ...field,
     flex: 1,
-    backgroundColor: Colors.background.surfaceLight,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    borderColor: Colors.border.strong,
     fontSize: 16,
-    color: Colors.text.dark,
+    color: Colors.text.primary,
   },
   button: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     justifyContent: "center",
     alignItems: "center",
   },
   saveButton: {
-    backgroundColor: Colors.accent.primary,
+    backgroundColor: Colors.background.paper,
   },
   cancelButton: {
-    backgroundColor: Colors.background.surface,
+    backgroundColor: Colors.background.elevated,
   },
 });

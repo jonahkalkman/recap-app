@@ -1,9 +1,6 @@
-import GrainOverlay from "@/components/grain-overlay";
-import GradientBackground from "@/components/ui/gradient-background";
-import { Colors } from "@/constants/colors";
+import Screen from "@/components/ui/screen";
 import { PropsWithChildren } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 /** Background and content padding shared by the onboarding steps. */
 export default function OnboardingScreen({
@@ -12,11 +9,8 @@ export default function OnboardingScreen({
 }: PropsWithChildren<{ scrollable?: boolean }>) {
   const content = <View style={styles.content}>{children}</View>;
   return (
-    <View style={styles.container}>
-      <GradientBackground />
-      <GrainOverlay opacity={0.4} />
-      <SafeAreaView style={styles.safeArea}>
-        {scrollable ? (
+    <Screen edges={["top", "bottom"]}>
+      {scrollable ? (
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
@@ -26,19 +20,11 @@ export default function OnboardingScreen({
         ) : (
           content
         )}
-      </SafeAreaView>
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background.primary,
-  },
-  safeArea: {
-    flex: 1,
-  },
   scrollContent: {
     flexGrow: 1,
   },

@@ -1,16 +1,17 @@
 import { Colors } from "@/constants/colors";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 
 /** Spinner centered in the available space. */
-export default function LoadingView({
-  color = Colors.accent.primary,
-}: {
-  color?: string;
-}) {
+export default function LoadingView() {
   return (
-    <View style={styles.container}>
-      <ActivityIndicator size="large" color={color} />
-    </View>
+    <Animated.View
+      // Fast loads finish before the spinner shows
+      entering={FadeIn.delay(200)}
+      style={styles.container}
+    >
+      <ActivityIndicator size="large" color={Colors.text.muted} />
+    </Animated.View>
   );
 }
 

@@ -1,8 +1,10 @@
 import { Colors } from "@/constants/colors";
-import { Fonts } from "@/constants/typography";
+import SectionHeader from "@/components/ui/section-header";
+import { CARD_RADIUS } from "@/constants/layout";
 import { useMonthlyRecaps } from "@/hooks/use-monthly-recaps";
 import { formatCount, getMonthName } from "@/lib/format";
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 import PhotoSlideshow, { SLIDE_HEIGHT } from "./PhotoSlideshow";
 import RecapMonthCard from "./RecapMonthCard";
 
@@ -45,23 +47,22 @@ export default function MonthlyRecapBrowser({
       />
 
       {selectedRecap && (
-        <View style={[styles.header, { paddingHorizontal: inset }]}>
-          <Text style={styles.title}>
-            {getMonthName(selectedRecap.month)} {selectedRecap.year}
-          </Text>
-          <Text style={styles.count}>
-            {formatCount(photos.length, "moment")}
-          </Text>
-        </View>
+        <Animated.View key={selectedRecap.id} entering={FadeIn.duration(300)}>
+          <SectionHeader
+            title={`${getMonthName(selectedRecap.month)} ${selectedRecap.year}`}
+            subtitle={formatCount(photos.length, "moment")}
+            style={{ paddingHorizontal: inset }}
+          />
+        </Animated.View>
       )}
 
       {loadingPhotos ? (
-        <View style={styles.loading}>
-          <ActivityIndicator size="large" color={Colors.accent.primary} />
+        <View style={[styles.loading, { marginHorizontal: inset }]}>
+          <ActivityIndicator size="large" color={Colors.text.muted} />
         </View>
       ) : photos.length > 0 ? (
         <View style={{ marginHorizontal: inset }}>
-          <PhotoSlideshow photos={photos} />
+          <PhotoSlideshow key={selectedRecap?.id} photos={photos} />
         </View>
       ) : null}
     </>
@@ -73,29 +74,13 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   monthsContent: {
-    gap: 12,
-  },
-  header: {
-    marginBottom: 16,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: Colors.text.primary,
-    fontFamily: Fonts.serifItalic,
-  },
-  count: {
-    fontSize: 14,
-    color: Colors.text.muted,
-    marginTop: 4,
-    fontFamily: Fonts.serif,
+    gap: 10,
   },
   loading: {
     height: SLIDE_HEIGHT,
     justifyContent: "center",
     alignItems: "center",
-    marginHorizontal: 16,
-    borderRadius: 24,
-    backgroundColor: Colors.background.surface,
+    borderRadius: CARD_RADIUS,
+    backgroundColor: Colors.background.card,
   },
 });

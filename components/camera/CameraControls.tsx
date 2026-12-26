@@ -1,6 +1,13 @@
 import { Colors } from "@/constants/colors";
+import { SETTLE_SPRING } from "@/constants/motion";
 import { ArrowsClockwise, Lightning } from "phosphor-react-native";
 import { StyleSheet, Text, View } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  ZoomIn,
+} from "react-native-reanimated";
 import CameraControlButton from "./CameraControlButton";
 import CaptureButton from "./CaptureButton";
 
@@ -28,6 +35,14 @@ export default function CameraControls({
   onCapture,
   onToggleFacing,
 }: Readonly<Props>) {
+  // The flip icon makes half a turn every time the camera switches
+  const flips = useSharedValue(0);
+  const flipStyle = useAnimatedStyle(() => ({
+    transform: [
+      { rotate: withSpring(`${flips.value * 180}deg`, SETTLE_SPRING) },
+    ],
+  }));
+
   return (
     <>
       <View style={styles.topControls}>
@@ -36,9 +51,7 @@ export default function CameraControls({
             <Lightning
               size={20}
               color={
-                flash === "off"
-                  ? Colors.text.primary
-                  : Colors.accent.active
+                flash === "off" ? Colors.text.primary : Colors.accent.primary
               }
               weight={flash === "off" ? "regular" : "fill"}
             />
@@ -56,19 +69,31 @@ export default function CameraControls({
       <View style={styles.bottomControls}>
         <View style={styles.remainingContainer}>
           {remaining !== null && (
-            <Text style={styles.remainingText}>{remaining} left</Text>
+            // The key replays the pop for every photo
+            <Animated.Text
+              key={remaining}
+              entering={ZoomIn.springify()}
+              style={styles.remainingText}
+            >
+              {remaining} left
+            </Animated.Text>
           )}
         </View>
         <CaptureButton onPress={onCapture} disabled={isUploading} />
         <CameraControlButton
           icon={
-            <ArrowsClockwise
-              size={20}
-              color={Colors.text.primary}
-              weight="bold"
-            />
+            <Animated.View style={flipStyle}>
+              <ArrowsClockwise
+                size={20}
+                color={Colors.text.primary}
+                weight="bold"
+              />
+            </Animated.View>
           }
-          onPress={onToggleFacing}
+          onPress={() => {
+            flips.value += 1;
+            onToggleFacing();
+          }}
           style={styles.controlButton}
         />
       </View>

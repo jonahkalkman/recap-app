@@ -1,15 +1,28 @@
 import { Colors } from "@/constants/colors";
 import { LinearGradient } from "expo-linear-gradient";
-import { StyleSheet } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 
-/** The app's background gradient, filling its parent. */
+/** The app's background gradient with film grain, filling its parent. */
 export default function GradientBackground() {
   return (
-    <LinearGradient
-      colors={Colors.gradients.background}
-      style={StyleSheet.absoluteFill}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-    />
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <LinearGradient
+        colors={Colors.gradients.background}
+        style={StyleSheet.absoluteFill}
+      />
+      <Image
+        source={require("@/assets/images/grain.png")}
+        resizeMode="repeat"
+        style={styles.grain}
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  grain: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+  },
+});

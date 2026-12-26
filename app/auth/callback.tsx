@@ -1,9 +1,9 @@
-import { Colors } from "@/constants/colors";
+import Screen from "@/components/ui/screen";
+import LoadingView from "@/components/ui/loading-view";
 import { getPostAuthRoute, setSessionFromUrl } from "@/lib/auth";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { useEffect } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 async function handleAuthUrl(url: string) {
   try {
@@ -30,17 +30,8 @@ export default function AuthCallback() {
   }, []);
 
   return (
-    <View style={styles.container}>
-      <ActivityIndicator size="large" color="#4285F4" />
-    </View>
+    <Screen>
+      <LoadingView />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: Colors.background.white,
-  },
-});

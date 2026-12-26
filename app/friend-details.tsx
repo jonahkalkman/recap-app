@@ -1,46 +1,25 @@
 import FriendshipAction from "@/components/friends/FriendshipAction";
 import UserRow from "@/components/friends/UserRow";
 import MonthlyRecapBrowser from "@/components/recaps/MonthlyRecapBrowser";
+import Appear from "@/components/ui/appear";
 import Avatar from "@/components/ui/avatar";
+import BackHeader from "@/components/ui/back-header";
 import EmptyState from "@/components/ui/empty-state";
+import IconButton from "@/components/ui/icon-button";
 import LoadingView from "@/components/ui/loading-view";
-import { Colors } from "@/constants/colors";
+import Screen from "@/components/ui/screen";
+import SectionHeader from "@/components/ui/section-header";
 import { SCREEN_PADDING } from "@/constants/layout";
-import { Fonts } from "@/constants/typography";
 import { useFriends } from "@/hooks/use-friends";
 import { useMonthlyRecaps } from "@/hooks/use-monthly-recaps";
 import { useSession } from "@/hooks/use-session";
 import { formatCount } from "@/lib/format";
 import { fetchAvatarUrl, fetchFriendsOfFriend } from "@/lib/profiles";
 import { Friend } from "@/types";
-import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { CalendarBlank, UserMinus } from "phosphor-react-native";
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-
-function SectionHeader({
-  title,
-  subtitle,
-}: {
-  title: string;
-  subtitle: string;
-}) {
-  return (
-    <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      <Text style={styles.sectionSubtitle}>{subtitle}</Text>
-    </View>
-  );
-}
+import { Alert, ScrollView, StyleSheet } from "react-native";
 
 export default function FriendDetailsScreen() {
   const router = useRouter();
@@ -100,170 +79,88 @@ export default function FriendDetailsScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top"]}>
+      <Screen>
         <LoadingView />
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() => router.back()}
-        >
-          <Ionicons name="chevron-back" size={28} color={Colors.text.primary} />
-        </TouchableOpacity>
-        <View style={styles.headerInfo}>
-          <Avatar url={avatarUrl} name={displayName} />
-          <View style={styles.headerText}>
-            <Text style={styles.headerTitle}>{displayName}</Text>
-            {username ? (
-              <Text style={styles.headerSubtitle}>@{username}</Text>
-            ) : null}
-          </View>
-        </View>
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={confirmRemove}
-          disabled={removing}
-        >
-          {removing ? (
-            <ActivityIndicator size="small" color={Colors.semantic.danger} />
-          ) : (
-            <Ionicons
-              name="person-remove"
-              size={22}
-              color={Colors.semantic.danger}
-            />
-          )}
-        </TouchableOpacity>
-      </View>
+    <Screen>
+      <BackHeader
+        title={displayName}
+        subtitle={username ? `@${username}` : undefined}
+        action={
+          <IconButton
+            icon={UserMinus}
+            label="Remove friend"
+            variant="danger"
+            onPress={confirmRemove}
+            loading={removing}
+          />
+        }
+      />
 
       <ScrollView
-        style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        <Appear style={styles.avatar}>
+          <Avatar url={avatarUrl} name={displayName} size="large" />
+        </Appear>
+
         {recaps.length > 0 ? (
-          <>
+          <Appear index={1}>
             <SectionHeader
-              title="Past Recaps"
+              title="Past recaps"
               subtitle={`${formatCount(recaps.length, "month")} shared`}
+              style={styles.section}
             />
             <MonthlyRecapBrowser {...monthlyRecaps} inset={SCREEN_PADDING} />
-          </>
+          </Appear>
         ) : (
           <EmptyState
-            icon={
-              <Ionicons
-                name="calendar-outline"
-                size={64}
-                color={Colors.border.muted}
-              />
-            }
+            icon={CalendarBlank}
             title="No recaps yet"
-            subtitle={`${displayName} hasn't had any revealed recaps yet`}
-            style={styles.empty}
-            titleStyle={styles.emptyTitle}
+            subtitle={`${displayName} has no closed recaps yet`}
           />
         )}
 
         {friendsOfFriend.length > 0 && (
-          <View style={styles.friendsSection}>
+          <Appear index={2} style={styles.friendsSection}>
             <SectionHeader
               title={`Friends of ${displayName}`}
               subtitle={formatCount(friendsOfFriend.length, "person", "people")}
             />
             {friendsOfFriend.map(({ friend_id, profiles }) => (
-              <UserRow key={friend_id} profile={profiles} variant="light">
+              <UserRow key={friend_id} profile={profiles}>
                 <FriendshipAction
-                  compact
                   status={getFriendshipStatus(friend_id)}
                   onAdd={() => sendFriendRequest(friend_id)}
                 />
               </UserRow>
             ))}
-          </View>
+          </Appear>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background.primary,
-  },
-  scrollView: {
-    flex: 1,
-  },
   scrollContent: {
     paddingBottom: 40,
   },
-  header: {
-    flexDirection: "row",
+  avatar: {
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    marginTop: 8,
+    marginBottom: 24,
   },
-  headerButton: {
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  headerInfo: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-    marginLeft: 8,
-  },
-  headerText: {
-    marginLeft: 12,
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: Colors.text.primary,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: Colors.text.muted,
-    marginTop: 2,
-  },
-  sectionHeader: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: Colors.text.primary,
-    fontFamily: Fonts.serifItalic,
-  },
-  sectionSubtitle: {
-    fontSize: 14,
-    color: Colors.text.muted,
-    marginTop: 4,
-    fontFamily: Fonts.serif,
-  },
-  empty: {
-    flex: 1,
-    justifyContent: "center",
-    paddingVertical: 100,
-  },
-  emptyTitle: {
-    fontFamily: Fonts.serifItalic,
+  section: {
+    paddingHorizontal: SCREEN_PADDING,
   },
   friendsSection: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 24,
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: 12,
   },
 });

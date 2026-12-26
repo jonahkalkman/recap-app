@@ -1,13 +1,15 @@
 import Avatar from "@/components/ui/avatar";
+import PressableScale from "@/components/ui/pressable-scale";
 import { Colors } from "@/constants/colors";
+import { CARD_RADIUS } from "@/constants/layout";
+import { TextStyles } from "@/constants/typography";
 import { getDisplayName } from "@/lib/format";
 import { Profile } from "@/types";
 import { PropsWithChildren } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 interface Props {
   profile: Profile;
-  variant?: "dark" | "light";
   onPress?: () => void;
   onLongPress?: () => void;
 }
@@ -15,41 +17,37 @@ interface Props {
 /** Card with a user's avatar and names. Children are shown on the right. */
 export default function UserRow({
   profile,
-  variant = "dark",
   onPress,
   onLongPress,
   children,
 }: PropsWithChildren<Props>) {
-  const isLight = variant === "light";
   const name = getDisplayName(profile);
-  const cardStyle = [styles.card, isLight && styles.cardLight];
 
   const content = (
     <>
-      <Avatar
-        url={profile.avatar_url}
-        name={name}
-        size={isLight ? "small" : "medium"}
-      />
+      <Avatar url={profile.avatar_url} name={name} />
       <View style={styles.info}>
-        <Text style={[styles.name, isLight && styles.nameLight]}>{name}</Text>
-        <Text style={styles.username}>@{profile.username}</Text>
+        <Text style={TextStyles.label} numberOfLines={1}>
+          {name}
+        </Text>
+        <Text style={TextStyles.meta} numberOfLines={1}>
+          @{profile.username}
+        </Text>
       </View>
       {children}
     </>
   );
 
-  if (!onPress) return <View style={cardStyle}>{content}</View>;
+  if (!onPress) return <View style={styles.card}>{content}</View>;
 
   return (
-    <TouchableOpacity
-      style={cardStyle}
-      activeOpacity={0.7}
+    <PressableScale
+      style={styles.card}
       onPress={onPress}
       onLongPress={onLongPress}
     >
       {content}
-    </TouchableOpacity>
+    </PressableScale>
   );
 }
 
@@ -57,34 +55,16 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 14,
     backgroundColor: Colors.background.card,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-  },
-  cardLight: {
-    backgroundColor: Colors.background.white,
-    shadowColor: Colors.shadow.default,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    borderRadius: CARD_RADIUS,
+    borderWidth: 1,
+    borderColor: Colors.border.subtle,
+    padding: 14,
+    marginBottom: 10,
   },
   info: {
     flex: 1,
-    marginLeft: 12,
-  },
-  name: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: Colors.text.primary,
-  },
-  nameLight: {
-    color: Colors.text.dark,
-  },
-  username: {
-    fontSize: 14,
-    color: Colors.text.muted,
-    marginTop: 2,
+    gap: 1,
   },
 });

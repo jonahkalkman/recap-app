@@ -1,4 +1,6 @@
+import Button from "@/components/ui/button";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
+import { ArrowRight } from "phosphor-react-native";
 import { Ref, useImperativeHandle, useRef, useState } from "react";
 import PolaroidStack, { PhotoCard } from "./PolaroidStack";
 import {
@@ -6,7 +8,7 @@ import {
   RecapSheet,
   RecapSheetRef,
   ShareOptions,
-  SheetButton,
+  SheetStep,
   SheetTitle,
 } from "./RecapSheet";
 
@@ -42,23 +44,23 @@ export function StartRecapSheet({ ref, photos, safeBottom, onStart }: Props) {
       showClose={step === 1}
     >
       {step === 1 ? (
-        <>
+        <SheetStep key="duration">
           <SheetTitle>Directly start a Recap</SheetTitle>
-          <PolaroidStack photos={photos} variant="mini" />
+          <PolaroidStack photos={photos} />
           <DurationPicker
             options={DURATION_OPTIONS}
             selectedIndex={selectedDuration}
             onSelect={setSelectedDuration}
           />
-          <SheetButton label="Continue" onPress={() => setStep(2)} />
-        </>
+          <Button iconRight={ArrowRight} title="Continue" onPress={() => setStep(2)} />
+        </SheetStep>
       ) : (
-        <>
+        <SheetStep key="share">
           <SheetTitle>Share it with your friends</SheetTitle>
-          <PolaroidStack photos={photos} variant="mini" />
+          <PolaroidStack photos={photos} />
           <ShareOptions />
-          <SheetButton label="Start Recap" onPress={onStart} />
-        </>
+          <Button iconRight={ArrowRight} title="Start Recap" onPress={onStart} />
+        </SheetStep>
       )}
     </RecapSheet>
   );

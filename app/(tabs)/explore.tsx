@@ -1,8 +1,12 @@
 import PastRecapCard from "@/components/recaps/PastRecapCard";
+import Appear from "@/components/ui/appear";
 import EmptyState from "@/components/ui/empty-state";
 import LoadingView from "@/components/ui/loading-view";
+import Screen from "@/components/ui/screen";
 import ScreenTitle from "@/components/ui/screen-title";
 import { Colors } from "@/constants/colors";
+import { SCREEN_PADDING } from "@/constants/layout";
+import { LIST_LAYOUT } from "@/constants/motion";
 import { useFocusedList } from "@/hooks/use-focused-list";
 import { useSession } from "@/hooks/use-session";
 import { getRecapLabel } from "@/lib/format";
@@ -10,9 +14,10 @@ import { fetchPastRecaps } from "@/lib/recaps";
 import { PastRecap } from "@/types";
 import { useScrollToTop } from "@react-navigation/native";
 import { useRouter } from "expo-router";
+import { ImagesSquare } from "phosphor-react-native";
 import { useRef } from "react";
 import { FlatList, RefreshControl, StyleSheet } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Animated from "react-native-reanimated";
 
 export default function PastRecapsScreen() {
   const router = useRouter();
@@ -33,17 +38,20 @@ export default function PastRecapsScreen() {
     });
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <Screen>
       <ScreenTitle>Past</ScreenTitle>
       {loading ? (
-        <LoadingView color={Colors.text.subtle} />
+        <LoadingView />
       ) : (
-        <FlatList
+        <Animated.FlatList
           ref={listRef}
           data={recaps}
-          renderItem={({ item }) => (
-            <PastRecapCard recap={item} onPress={() => openRecap(item)} />
+          renderItem={({ item, index }) => (
+            <Appear index={index}>
+              <PastRecapCard recap={item} onPress={() => openRecap(item)} />
+            </Appear>
           )}
+          itemLayoutAnimation={LIST_LAYOUT}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -51,30 +59,26 @@ export default function PastRecapsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={Colors.text.subtle}
+              tintColor={Colors.text.muted}
             />
           }
           ListEmptyComponent={
             <EmptyState
-              variant="subtle"
+              icon={ImagesSquare}
               title="No past recaps yet"
               subtitle="Closed recaps will appear here"
             />
           }
         />
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background.primary,
-  },
   listContent: {
-    paddingHorizontal: 24,
+    paddingHorizontal: SCREEN_PADDING,
     paddingBottom: 24,
-    gap: 16,
+    gap: 14,
   },
 });

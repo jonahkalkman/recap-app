@@ -1,5 +1,4 @@
 import LoginScreen from "@/auth/LoginScreen";
-import GrainOverlay from "@/components/grain-overlay";
 import GradientBackground from "@/components/ui/gradient-background";
 import WaveBackground from "@/components/wave-background";
 import { Colors } from "@/constants/colors";
@@ -14,11 +13,13 @@ import * as SplashScreen from "expo-splash-screen";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
+import Animated, { FadeOut } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 WebBrowser.maybeCompleteAuthSession();
 
 SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ fade: true, duration: 400 });
 
 export default function RootLayout() {
   const { session, ready: authReady } = useAuthGate();
@@ -36,8 +37,32 @@ export default function RootLayout() {
   return (
     <View style={styles.container}>
       <GradientBackground />
+      {ready && session && (
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: styles.screen,
+            // Android slides like iOS, which has this by default
+            animation: "ios_from_right",
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+          <Stack.Screen name="friend-details" />
+          <Stack.Screen name="profile" />
+          <Stack.Screen
+            name="capture"
+            options={{ animation: "fade_from_bottom" }}
+          />
+          <Stack.Screen name="recap-detail" />
+          <Stack.Screen name="modal" options={{ presentation: "modal" }} />
+          <Stack.Screen name="onboarding" options={{ animation: "fade" }} />
+        </Stack>
+      )}
       {ready && !session && (
-        <>
+        <Animated.View
+          exiting={FadeOut.duration(400)}
+          style={StyleSheet.absoluteFill}
+        >
           <WaveBackground
             lineCount={18}
             amplitude={25}
@@ -47,20 +72,8 @@ export default function RootLayout() {
           <SafeAreaView style={styles.safeArea}>
             <LoginScreen />
           </SafeAreaView>
-        </>
+        </Animated.View>
       )}
-      {ready && session && (
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="friend-details" />
-          <Stack.Screen name="profile" />
-          <Stack.Screen name="capture" />
-          <Stack.Screen name="recap-detail" />
-          <Stack.Screen name="modal" options={{ presentation: "modal" }} />
-          <Stack.Screen name="onboarding" />
-        </Stack>
-      )}
-      <GrainOverlay opacity={0.4} />
     </View>
   );
 }
@@ -68,6 +81,9 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: Colors.background.primary,
+  },
+  screen: {
     backgroundColor: Colors.background.primary,
   },
   safeArea: {

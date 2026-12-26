@@ -1,23 +1,38 @@
 import FriendshipAction from "@/components/friends/FriendshipAction";
-import RoundIconButton from "@/components/friends/RoundIconButton";
 import UserRow from "@/components/friends/UserRow";
+import Appear from "@/components/ui/appear";
 import EmptyState from "@/components/ui/empty-state";
+import IconButton from "@/components/ui/icon-button";
 import LoadingView from "@/components/ui/loading-view";
+import Screen from "@/components/ui/screen";
 import ScreenTitle from "@/components/ui/screen-title";
+import SegmentedControl from "@/components/ui/segmented-control";
 import { Colors } from "@/constants/colors";
+import { CARD_RADIUS, SCREEN_PADDING } from "@/constants/layout";
+import { LIST_LAYOUT } from "@/constants/motion";
+import { TextStyles } from "@/constants/typography";
 import { useFriends } from "@/hooks/use-friends";
 import { useRefresh } from "@/hooks/use-refresh";
 import { useSession } from "@/hooks/use-session";
 import { getDisplayName } from "@/lib/format";
 import { Friend, FriendRequest, Profile } from "@/types";
-import { Ionicons } from "@expo/vector-icons";
 import { useScrollToTop } from "@react-navigation/native";
 import { router, useLocalSearchParams } from "expo-router";
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+  CaretRight,
+  Check,
+  EnvelopeSimple,
+  MagnifyingGlass,
+  Users,
+  X,
+  XCircle,
+} from "phosphor-react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  ListRenderItemInfo,
   RefreshControl,
   StyleSheet,
   Text,
@@ -25,36 +40,17 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 
 const MIN_SEARCH_LENGTH = 2;
 
-function TabButton({
-  active,
-  onPress,
-  children,
-}: {
-  active: boolean;
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <TouchableOpacity
-      style={[styles.tab, active && styles.activeTab]}
-      onPress={onPress}
-    >
-      <Text style={[styles.tabText, active && styles.activeTabText]}>
-        {children}
-      </Text>
-    </TouchableOpacity>
-  );
-}
+const TABS = ["friends", "requests"] as const;
 
 export default function FriendsScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Profile[]>([]);
   const [searching, setSearching] = useState(false);
-  const [activeTab, setActiveTab] = useState<"friends" | "requests">("friends");
+  const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>("friends");
   const listRef = useRef<FlatList>(null);
   useScrollToTop(listRef);
 
@@ -72,18 +68,21 @@ export default function FriendsScreen() {
   } = useFriends(useSession()?.user.id);
   const { refreshing, onRefresh } = useRefresh(refresh);
 
-  const handleSearch = useCallback(async (query: string) => {
-    setSearchQuery(query);
+  const handleSearch = useCallback(
+    async (query: string) => {
+      setSearchQuery(query);
 
-    if (query.trim().length < MIN_SEARCH_LENGTH) {
-      setSearchResults([]);
-      return;
-    }
+      if (query.trim().length < MIN_SEARCH_LENGTH) {
+        setSearchResults([]);
+        return;
+      }
 
-    setSearching(true);
-    setSearchResults(await searchUsers(query));
-    setSearching(false);
-  }, [searchUsers]);
+      setSearching(true);
+      setSearchResults(await searchUsers(query));
+      setSearching(false);
+    },
+    [searchUsers],
+  );
 
   // Set when the screen is opened from a shared profile link
   const { search } = useLocalSearchParams<{ search?: string }>();
@@ -119,50 +118,57 @@ export default function FriendsScreen() {
       },
     });
 
-  const renderSearchResult = ({ item }: { item: Profile }) => (
-    <UserRow profile={item}>
-      <FriendshipAction
-        status={getFriendshipStatus(item.id)}
-        onAdd={() => sendFriendRequest(item.id)}
-      />
-    </UserRow>
+  const renderSearchResult = ({ item, index }: ListRenderItemInfo<Profile>) => (
+    <Appear index={index}>
+      <UserRow profile={item}>
+        <FriendshipAction
+          status={getFriendshipStatus(item.id)}
+          onAdd={() => sendFriendRequest(item.id)}
+        />
+      </UserRow>
+    </Appear>
   );
 
-  const renderRequest = ({ item }: { item: FriendRequest }) => (
-    <UserRow profile={item.profiles}>
-      <View style={styles.requestActions}>
-        <RoundIconButton
-          icon="checkmark"
-          onPress={() => acceptFriendRequest(item.id)}
-        />
-        <RoundIconButton
-          icon="close"
-          color={Colors.semantic.danger}
-          onPress={() => rejectFriendRequest(item.id)}
-        />
-      </View>
-    </UserRow>
+  const renderRequest = ({
+    item,
+    index,
+  }: ListRenderItemInfo<FriendRequest>) => (
+    <Appear index={index}>
+      <UserRow profile={item.profiles}>
+        <View style={styles.requestActions}>
+          <IconButton
+            icon={Check}
+            label="Accept request"
+            variant="accept"
+            onPress={() => acceptFriendRequest(item.id)}
+          />
+          <IconButton
+            icon={X}
+            label="Decline request"
+            onPress={() => rejectFriendRequest(item.id)}
+          />
+        </View>
+      </UserRow>
+    </Appear>
   );
 
-  const renderFriend = ({ item }: { item: Friend }) => (
-    <UserRow
-      profile={item.profiles}
-      onPress={() => openFriend(item)}
-      onLongPress={() => confirmRemoveFriend(item)}
-    >
-      <Ionicons
-        name="chevron-forward"
-        size={20}
-        color={Colors.text.secondary}
-      />
-    </UserRow>
+  const renderFriend = ({ item, index }: ListRenderItemInfo<Friend>) => (
+    <Appear index={index}>
+      <UserRow
+        profile={item.profiles}
+        onPress={() => openFriend(item)}
+        onLongPress={() => confirmRemoveFriend(item)}
+      >
+        <CaretRight size={18} color={Colors.text.muted} weight="bold" />
+      </UserRow>
+    </Appear>
   );
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <Screen>
         <LoadingView />
-      </SafeAreaView>
+      </Screen>
     );
   }
 
@@ -170,34 +176,40 @@ export default function FriendsScreen() {
     <RefreshControl
       refreshing={refreshing}
       onRefresh={onRefresh}
-      tintColor={Colors.accent.primary}
+      tintColor={Colors.text.muted}
     />
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScreenTitle style={styles.header}>Friends</ScreenTitle>
+    <Screen>
+      <ScreenTitle>Friends</ScreenTitle>
 
       <View style={styles.searchContainer}>
         <View style={styles.searchBar}>
-          <Ionicons name="search" size={20} color={Colors.text.muted} />
+          <MagnifyingGlass size={20} color={Colors.text.muted} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search by username..."
             placeholderTextColor={Colors.text.muted}
+            selectionColor={Colors.text.primary}
             value={searchQuery}
             onChangeText={handleSearch}
             autoCapitalize="none"
             autoCorrect={false}
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => handleSearch("")}>
-              <Ionicons
-                name="close-circle"
-                size={20}
-                color={Colors.text.muted}
-              />
-            </TouchableOpacity>
+            <Animated.View
+              entering={FadeIn.duration(150)}
+              exiting={FadeOut.duration(150)}
+            >
+              <TouchableOpacity
+                onPress={() => handleSearch("")}
+                hitSlop={12}
+                accessibilityLabel="Clear search"
+              >
+                <XCircle size={20} color={Colors.text.muted} weight="fill" />
+              </TouchableOpacity>
+            </Animated.View>
           )}
         </View>
       </View>
@@ -207,84 +219,67 @@ export default function FriendsScreen() {
           {searching ? (
             <ActivityIndicator
               size="small"
-              color={Colors.accent.primary}
+              color={Colors.text.muted}
               style={styles.searchSpinner}
             />
           ) : searchResults.length > 0 ? (
-            <FlatList
+            <Animated.FlatList
               data={searchResults}
               renderItem={renderSearchResult}
               keyExtractor={(item) => item.id}
               style={styles.resultsList}
             />
           ) : (
-            <Text style={styles.noResults}>No users found</Text>
+            <Appear>
+              <Text style={styles.noResults}>No users found</Text>
+            </Appear>
           )}
         </View>
       ) : (
         <>
-          <View style={styles.tabs}>
-            <TabButton
-              active={activeTab === "friends"}
-              onPress={() => setActiveTab("friends")}
-            >
-              Friends ({friends.length})
-            </TabButton>
-            <TabButton
-              active={activeTab === "requests"}
-              onPress={() => setActiveTab("requests")}
-            >
-              Requests
-              {pendingRequests.length > 0 && (
-                <Text style={styles.requestBadge}>
-                  {" "}
-                  ({pendingRequests.length})
-                </Text>
-              )}
-            </TabButton>
-          </View>
+          <SegmentedControl
+            options={[
+              `Friends (${friends.length})`,
+              pendingRequests.length > 0
+                ? `Requests (${pendingRequests.length})`
+                : "Requests",
+            ]}
+            selectedIndex={TABS.indexOf(activeTab)}
+            onSelect={(index) => setActiveTab(TABS[index])}
+            style={styles.tabs}
+          />
 
           {activeTab === "friends" ? (
-            <FlatList
+            <Animated.FlatList
               key="friends"
               ref={listRef}
               data={friends}
               renderItem={renderFriend}
               keyExtractor={(item) => item.friend_id}
               contentContainerStyle={styles.listContent}
+              itemLayoutAnimation={LIST_LAYOUT}
               refreshControl={refreshControl}
               ListEmptyComponent={
                 <EmptyState
-                  icon={
-                    <Ionicons
-                      name="people-outline"
-                      size={64}
-                      color={Colors.text.secondary}
-                    />
-                  }
+                  icon={Users}
                   title="No friends yet"
                   subtitle="Search for users to add them as friends"
                 />
               }
             />
           ) : (
-            <FlatList
+            <Animated.FlatList
               key="requests"
               ref={listRef}
               data={pendingRequests}
               renderItem={renderRequest}
               keyExtractor={(item) => item.id}
               contentContainerStyle={styles.listContent}
+              itemLayoutAnimation={LIST_LAYOUT}
               refreshControl={refreshControl}
               ListEmptyComponent={
                 <EmptyState
-                  icon={
-                    <Ionicons
-                      name="mail-outline"
-                      size={64}
-                      color={Colors.text.secondary}
-                    />
-                  }
+                  icon={EnvelopeSimple}
                   title="No pending requests"
                   subtitle="Friend requests will appear here"
                 />
@@ -293,40 +288,35 @@ export default function FriendsScreen() {
           )}
         </>
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background.primary,
-  },
-  header: {
-    paddingTop: 12,
-    paddingBottom: 20,
-  },
   searchContainer: {
-    paddingHorizontal: 16,
+    paddingHorizontal: SCREEN_PADDING,
     paddingBottom: 12,
   },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: Colors.background.card,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderRadius: CARD_RADIUS,
+    borderWidth: 1,
+    borderColor: Colors.border.subtle,
+    paddingHorizontal: 18,
+    height: 52,
     gap: 12,
   },
   searchInput: {
     flex: 1,
+    height: "100%",
     fontSize: 16,
     color: Colors.text.primary,
   },
   searchResults: {
     flex: 1,
-    paddingHorizontal: 16,
+    paddingHorizontal: SCREEN_PADDING,
   },
   searchSpinner: {
     padding: 20,
@@ -335,44 +325,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   noResults: {
+    ...TextStyles.body,
     textAlign: "center",
-    color: Colors.text.muted,
     marginTop: 40,
-    fontSize: 16,
   },
   tabs: {
-    flexDirection: "row",
-    paddingHorizontal: 16,
-    gap: 8,
+    marginHorizontal: SCREEN_PADDING,
     marginBottom: 16,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: Colors.background.card,
-    alignItems: "center",
-  },
-  activeTab: {
-    backgroundColor: Colors.background.elevated,
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: Colors.text.mutedDark,
-  },
-  activeTabText: {
-    color: Colors.text.primary,
-  },
-  requestBadge: {
-    color: Colors.accent.primary,
   },
   requestActions: {
     flexDirection: "row",
     gap: 8,
   },
   listContent: {
-    paddingHorizontal: 16,
+    paddingHorizontal: SCREEN_PADDING,
     paddingBottom: 24,
   },
 });

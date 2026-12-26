@@ -1,27 +1,44 @@
 import { HapticTab } from "@/components/haptic-tab";
+import GradientBackground from "@/components/ui/gradient-background";
 import { Colors } from "@/constants/colors";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { Tabs } from "expo-router";
-import { GearSix, House, Lightning, Users } from "phosphor-react-native";
+import { GearSix, House, Icon, ImagesSquare, Users } from "phosphor-react-native";
 import React from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+function tabIcon(IconComponent: Icon) {
+  return function TabIcon({ color, focused }: { color: string; focused: boolean }) {
+    return (
+      <IconComponent
+        size={24}
+        color={color}
+        weight={focused ? "fill" : "regular"}
+      />
+    );
+  };
+}
+
 export default function TabLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
+      <GradientBackground />
       <BottomSheetModalProvider>
         <Tabs
           screenOptions={{
-            tabBarActiveTintColor: Colors.tabBar.activeTint,
-            tabBarInactiveTintColor: Colors.tabBar.inactiveTint,
-            tabBarShowLabel: false,
+            tabBarActiveTintColor: Colors.text.primary,
+            tabBarInactiveTintColor: Colors.text.muted,
+            tabBarLabelStyle: styles.label,
             headerShown: false,
+            animation: "shift",
+            // The background below shows while two tabs cross-fade
+            sceneStyle: styles.scene,
             tabBarButton: HapticTab,
             tabBarStyle: {
-              backgroundColor: Colors.tabBar.background,
-              borderTopWidth: 2,
-              borderTopColor: Colors.tabBar.inactiveTint,
+              backgroundColor: Colors.background.primary,
+              borderTopWidth: 1,
+              borderTopColor: Colors.border.subtle,
             },
           }}
         >
@@ -31,36 +48,28 @@ export default function TabLayout() {
             name="home"
             options={{
               title: "Home",
-              tabBarIcon: ({ color, size }) => (
-                <House size={size} color={color} />
-              ),
+              tabBarIcon: tabIcon(House),
             }}
           />
           <Tabs.Screen
             name="explore"
             options={{
               title: "Past",
-              tabBarIcon: ({ color, size }) => (
-                <Lightning size={size} color={color} />
-              ),
+              tabBarIcon: tabIcon(ImagesSquare),
             }}
           />
           <Tabs.Screen
             name="friends"
             options={{
               title: "Friends",
-              tabBarIcon: ({ color, size }) => (
-                <Users size={size} color={color} />
-              ),
+              tabBarIcon: tabIcon(Users),
             }}
           />
           <Tabs.Screen
             name="settings"
             options={{
               title: "Settings",
-              tabBarIcon: ({ color, size }) => (
-                <GearSix size={size} color={color} />
-              ),
+              tabBarIcon: tabIcon(GearSix),
             }}
           />
         </Tabs>
@@ -71,4 +80,6 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  scene: { backgroundColor: "transparent" },
+  label: { fontSize: 11, fontWeight: "600" },
 });

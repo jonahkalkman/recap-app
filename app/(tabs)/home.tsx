@@ -2,28 +2,29 @@ import { CreateRecapSheet } from "@/components/home/CreateRecapSheet";
 import { PlanRecapSheet } from "@/components/home/PlanRecapSheet";
 import { RecapSheetRef } from "@/components/home/RecapSheet";
 import ActiveRecapCard from "@/components/recaps/ActiveRecapCard";
-import NativeButton from "@/components/ui/button";
+import Appear from "@/components/ui/appear";
+import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
+import Screen from "@/components/ui/screen";
 import ScreenTitle from "@/components/ui/screen-title";
 import { Colors } from "@/constants/colors";
+import { SCREEN_PADDING } from "@/constants/layout";
+import { LIST_LAYOUT } from "@/constants/motion";
 import { useFocusedList } from "@/hooks/use-focused-list";
 import { useSession } from "@/hooks/use-session";
 import { fetchActiveRecaps } from "@/lib/recaps";
 import { ActiveRecap } from "@/types";
 import { useRouter } from "expo-router";
 import {
-  ArrowRight,
   CalendarBlank,
   Camera,
   Lightning,
   QrCode,
 } from "phosphor-react-native";
 import { useRef } from "react";
-import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+import { RefreshControl, StyleSheet, View } from "react-native";
+import Animated from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -50,83 +51,59 @@ export default function HomeScreen() {
     });
 
   return (
-    <View style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={["top"]}>
-        <ScreenTitle>Recap</ScreenTitle>
-        <FlatList
-          data={recaps}
-          renderItem={({ item }) => (
+    <Screen>
+      <ScreenTitle>Recap</ScreenTitle>
+      <Animated.FlatList
+        data={recaps}
+        renderItem={({ item, index }) => (
+          <Appear index={index}>
             <ActiveRecapCard recap={item} onPress={() => openRecap(item)} />
-          )}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={Colors.text.subtle}
+          </Appear>
+        )}
+        itemLayoutAnimation={LIST_LAYOUT}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Colors.text.muted}
+          />
+        }
+        ListEmptyComponent={
+          loading ? null : (
+            <EmptyState
+              icon={Camera}
+              title="No active recaps"
+              subtitle="Create a recap to start capturing moments"
             />
-          }
-          ListEmptyComponent={
-            loading ? null : (
-              <EmptyState
-                variant="subtle"
-                icon={
-                  <View style={styles.emptyIcon}>
-                    <Camera
-                      size={28}
-                      color={Colors.accent.active}
-                      weight="duotone"
-                    />
-                  </View>
-                }
-                title="No active recaps"
-                subtitle="Create a recap to start capturing moments"
-                style={styles.empty}
-                subtitleStyle={styles.emptySubtitle}
-              />
-            )
-          }
+          )
+        }
+      />
+      <Appear index={2} style={styles.actions}>
+        <Button
+          title="Start a Recap"
+          icon={Lightning}
+          onPress={() => createSheetRef.current?.open()}
         />
-        <View
-          style={[styles.actions, { marginBottom: Math.max(safeBottom, 16) }]}
-        >
-          <NativeButton
-            title="Start a Recap"
-            onPress={() => createSheetRef.current?.open()}
-            icon={
-              <Lightning
-                size={20}
-                color={Colors.background.primary}
-                weight="bold"
-              />
-            }
-          />
-          <NativeButton
-            variant="outline"
-            title="Plan a Recap for later"
+        <View style={styles.secondaryActions}>
+          <Button
+            variant="secondary"
+            title="Plan a Recap"
+            icon={CalendarBlank}
             onPress={() => planSheetRef.current?.open()}
-            icon={
-              <CalendarBlank
-                size={20}
-                color={Colors.text.primary}
-                weight="bold"
-              />
-            }
-            iconRight={<ArrowRight size={20} color={Colors.text.primary} />}
+            style={styles.secondaryAction}
           />
-          <NativeButton
-            variant="outline"
-            title="Join an existing Recap"
+          <Button
+            variant="secondary"
+            title="Join a Recap"
+            icon={QrCode}
             onPress={() => planSheetRef.current?.open()}
-            icon={
-              <QrCode size={20} color={Colors.text.primary} weight="bold" />
-            }
-            iconRight={<ArrowRight size={20} color={Colors.text.primary} />}
+            style={styles.secondaryAction}
           />
         </View>
-      </SafeAreaView>
+      </Appear>
 
       {userId && (
         <CreateRecapSheet
@@ -143,42 +120,26 @@ export default function HomeScreen() {
         photos={[]}
         onSchedule={reload}
       />
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background.primary,
-  },
-  safeArea: {
-    flex: 1,
-  },
   listContent: {
-    paddingHorizontal: 24,
+    paddingHorizontal: SCREEN_PADDING,
     paddingBottom: 16,
     gap: 12,
   },
   actions: {
-    paddingHorizontal: 24,
-    gap: 12,
-  },
-  empty: {
+    paddingHorizontal: SCREEN_PADDING,
+    paddingBottom: 16,
     gap: 10,
   },
-  emptyIcon: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    borderWidth: 1,
-    borderColor: Colors.border.subtle,
-    backgroundColor: Colors.background.card,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
+  secondaryActions: {
+    flexDirection: "row",
+    gap: 10,
   },
-  emptySubtitle: {
-    color: Colors.text.subtle,
+  secondaryAction: {
+    flex: 1,
   },
 });

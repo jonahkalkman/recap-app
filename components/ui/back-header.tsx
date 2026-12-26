@@ -1,23 +1,35 @@
 import { Colors } from "@/constants/colors";
+import { TextStyles } from "@/constants/typography";
 import { useRouter } from "expo-router";
 import { ArrowLeft } from "phosphor-react-native";
-import { PropsWithChildren } from "react";
-import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { ReactNode } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import IconButton from "./icon-button";
 
-/** Header with a back button and centered content. */
-export default function BackHeader({ children }: PropsWithChildren) {
+interface Props {
+  title: string;
+  subtitle?: string;
+  /** Button on the right side. */
+  action?: ReactNode;
+}
+
+/** Header with a back button and a centered title. */
+export default function BackHeader({ title, subtitle, action }: Props) {
   const router = useRouter();
   return (
     <View style={styles.header}>
-      <TouchableOpacity
-        style={styles.side}
+      <IconButton
+        icon={ArrowLeft}
+        label="Go back"
         onPress={() => router.back()}
-        activeOpacity={0.7}
-      >
-        <ArrowLeft size={24} color={Colors.text.primary} />
-      </TouchableOpacity>
-      <View style={styles.content}>{children}</View>
-      <View style={styles.side} />
+      />
+      <View style={styles.content}>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      </View>
+      <View style={styles.action}>{action}</View>
     </View>
   );
 }
@@ -27,17 +39,24 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     gap: 12,
-  },
-  side: {
-    width: 44,
-    height: 44,
-    justifyContent: "center",
-    alignItems: "center",
   },
   content: {
     flex: 1,
     alignItems: "center",
+  },
+  title: {
+    ...TextStyles.recapTitle,
+    fontSize: 26,
+    lineHeight: 31,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: Colors.text.muted,
+  },
+  action: {
+    width: 44,
+    height: 44,
   },
 });

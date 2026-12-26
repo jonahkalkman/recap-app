@@ -49,7 +49,7 @@ export default function ExploreSkeleton() {
           width,
           height,
           borderRadius,
-          backgroundColor: Colors.border.muted,
+          backgroundColor: Colors.border.strong,
           opacity: shimmerOpacity,
         },
         style,
@@ -80,7 +80,7 @@ export default function ExploreSkeleton() {
         {/* Countdown Section */}
         <View style={styles.countdownContainer}>
           <LinearGradient
-            colors={Colors.gradients.card}
+            colors={Colors.gradients.undeveloped}
             style={styles.countdownGradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}

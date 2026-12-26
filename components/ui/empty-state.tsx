@@ -1,82 +1,55 @@
 import { Colors } from "@/constants/colors";
-import { Fonts } from "@/constants/typography";
-import { ReactNode } from "react";
-import {
-  StyleProp,
-  StyleSheet,
-  Text,
-  TextStyle,
-  View,
-  ViewStyle,
-} from "react-native";
+import { TextStyles } from "@/constants/typography";
+import { Icon } from "phosphor-react-native";
+import { StyleSheet, Text, View } from "react-native";
+import Appear from "./appear";
 
 interface Props {
+  icon: Icon;
   title: string;
   subtitle: string;
-  icon?: ReactNode;
-  /** `subtle` is the quiet serif style of the recap lists. */
-  variant?: "default" | "subtle";
-  style?: StyleProp<ViewStyle>;
-  titleStyle?: StyleProp<TextStyle>;
-  subtitleStyle?: StyleProp<TextStyle>;
 }
 
 export default function EmptyState({
+  icon: IconComponent,
   title,
   subtitle,
-  icon,
-  variant = "default",
-  style,
-  titleStyle,
-  subtitleStyle,
 }: Props) {
-  const variantStyles = variant === "subtle" ? subtleStyles : defaultStyles;
   return (
-    <View style={[variantStyles.container, style]}>
-      {icon}
-      <Text style={[variantStyles.title, titleStyle]}>{title}</Text>
-      <Text style={[variantStyles.subtitle, subtitleStyle]}>{subtitle}</Text>
-    </View>
+    <Appear style={styles.container}>
+      <View style={styles.icon}>
+        <IconComponent size={30} color={Colors.text.primary} weight="duotone" />
+      </View>
+      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.subtitle}>{subtitle}</Text>
+    </Appear>
   );
 }
 
-const defaultStyles = StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     alignItems: "center",
-    paddingVertical: 60,
-    paddingHorizontal: 40,
+    paddingVertical: 64,
+    paddingHorizontal: 32,
+    gap: 6,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: Colors.text.primary,
-    marginTop: 16,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: Colors.text.mutedDark,
-    textAlign: "center",
-    marginTop: 8,
-    lineHeight: 20,
-  },
-});
-
-const subtleStyles = StyleSheet.create({
-  container: {
+  icon: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: Colors.background.card,
+    borderWidth: 1,
+    borderColor: Colors.border.subtle,
     alignItems: "center",
-    paddingTop: 80,
-    gap: 8,
-    paddingHorizontal: 40,
+    justifyContent: "center",
+    marginBottom: 12,
   },
   title: {
-    fontSize: 22,
-    color: Colors.text.subtle,
-    fontFamily: Fonts.serif,
+    ...TextStyles.heading,
+    textAlign: "center",
   },
   subtitle: {
-    fontSize: 14,
-    color: Colors.text.faint,
+    ...TextStyles.meta,
     textAlign: "center",
-    lineHeight: 20,
   },
 });

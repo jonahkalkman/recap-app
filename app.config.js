@@ -20,7 +20,8 @@ module.exports = ({ config }) => ({
   runtimeVersion: {
     policy: "appVersion",
   },
-  userInterfaceStyle: "automatic",
+  // The app only has a dark look; this also covers the keyboard and alerts
+  userInterfaceStyle: "dark",
   newArchEnabled: true,
   ios: {
     supportsTablet: false,
@@ -28,7 +29,7 @@ module.exports = ({ config }) => ({
     buildNumber: "7",
     infoPlist: {
       NSCameraUsageDescription:
-        "The app uses your camera to take photos that are added to your personal monthly recap, which is revealed to you at the end of each month.",
+        "The app uses your camera to take photos that are added to your recap, which is revealed once it closes.",
     },
   },
   android: {
@@ -56,10 +57,8 @@ module.exports = ({ config }) => ({
         image: "./assets/images/splash-icon.png",
         imageWidth: 200,
         resizeMode: "contain",
+        // Adding a `dark` variant here would undo userInterfaceStyle on iOS
         backgroundColor: "#271417",
-        dark: {
-          backgroundColor: "#271417",
-        },
       },
     ],
     "expo-localization",

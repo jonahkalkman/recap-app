@@ -8,8 +8,10 @@ import {
   ZoomLevel,
 } from "@/components/camera";
 import BackHeader from "@/components/ui/back-header";
+import EmptyState from "@/components/ui/empty-state";
+import LoadingView from "@/components/ui/loading-view";
+import Screen from "@/components/ui/screen";
 import { Colors } from "@/constants/colors";
-import { Fonts } from "@/constants/typography";
 import { useCaptureAnimations } from "@/hooks/use-capture-animations";
 import { useSession } from "@/hooks/use-session";
 import { formatCount, getTimeLeft } from "@/lib/format";
@@ -18,13 +20,13 @@ import { MAX_PHOTOS_PER_RECAP } from "@/lib/recaps";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams } from "expo-router";
+import { CheckCircle } from "phosphor-react-native";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, View } from "react-native";
 import {
   GestureHandlerRootView,
   TapGestureHandler,
 } from "react-native-gesture-handler";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 const COUNTDOWN_INTERVAL = 30 * 1000;
 const NEXT_FLASH_MODE: Record<FlashMode, FlashMode> = {
@@ -119,43 +121,40 @@ export default function CaptureScreen() {
 
   if (!permission) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator size="large" color={Colors.accent.primary} />
-      </View>
+      <Screen>
+        <LoadingView />
+      </Screen>
     );
   }
 
   if (!permission.granted) {
     return (
-      <SafeAreaView style={styles.container}>
+      <Screen edges={["top", "bottom"]}>
+        <BackHeader title={recapTitle ?? "Recap"} />
         <CameraPermissionView onRequestPermission={requestPermission} />
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <GestureHandlerRootView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={["top"]}>
-        <BackHeader>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {recapTitle ?? "Recap"}
-          </Text>
-          {timeLeft ? (
-            <Text style={styles.headerMeta}>
-              {timeLeft}
-              {photoCount !== null &&
-                `  ·  ${formatCount(photoCount, "moment")}`}
-            </Text>
-          ) : null}
-        </BackHeader>
+    <GestureHandlerRootView style={styles.root}>
+      <Screen edges={["top", "bottom"]}>
+        <BackHeader
+          title={recapTitle ?? "Recap"}
+          subtitle={
+            timeLeft && photoCount !== null
+              ? `${timeLeft}  ·  ${formatCount(photoCount, "moment")}`
+              : (timeLeft ?? undefined)
+          }
+        />
 
         {limitReached ? (
           <View style={[styles.frame, styles.limitReached]}>
-            <Text style={styles.limitReachedTitle}>All moments captured!</Text>
-            <Text style={styles.limitReachedSubtitle}>
-              You&apos;ve taken all {MAX_PHOTOS_PER_RECAP} moments for this
-              recap.
-            </Text>
+            <EmptyState
+              icon={CheckCircle}
+              title="All moments captured!"
+              subtitle={`You've taken all ${MAX_PHOTOS_PER_RECAP} moments for this recap.`}
+            />
           </View>
         ) : (
           <View style={[styles.frame, styles.cameraFrame]}>
@@ -194,34 +193,20 @@ export default function CaptureScreen() {
             </TapGestureHandler>
           </View>
         )}
-      </SafeAreaView>
+      </Screen>
     </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
-    backgroundColor: Colors.background.primary,
-  },
-  safeArea: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "600",
-    color: Colors.text.primary,
-  },
-  headerMeta: {
-    fontSize: 12,
-    color: Colors.text.subtle,
-    marginTop: 2,
   },
   frame: {
     flex: 1,
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 24,
+    marginHorizontal: 12,
+    marginTop: 4,
+    borderRadius: 28,
   },
   cameraFrame: {
     overflow: "hidden",
@@ -234,20 +219,5 @@ const styles = StyleSheet.create({
   limitReached: {
     backgroundColor: Colors.background.card,
     justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 40,
-    gap: 12,
-  },
-  limitReachedTitle: {
-    fontSize: 22,
-    fontFamily: Fonts.serif,
-    color: Colors.text.primary,
-    textAlign: "center",
-  },
-  limitReachedSubtitle: {
-    fontSize: 15,
-    color: Colors.text.subtle,
-    textAlign: "center",
-    lineHeight: 22,
   },
 });

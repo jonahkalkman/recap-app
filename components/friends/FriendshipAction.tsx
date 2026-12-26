@@ -1,48 +1,38 @@
+import IconButton from "@/components/ui/icon-button";
 import { Colors } from "@/constants/colors";
 import { FriendshipStatus } from "@/types";
-import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
-import RoundIconButton from "./RoundIconButton";
+import { CheckCircle, UserPlus } from "phosphor-react-native";
+import { StyleSheet, Text } from "react-native";
+import Animated, { ZoomIn } from "react-native-reanimated";
 
 interface Props {
   status: FriendshipStatus;
   onAdd: () => void;
-  compact?: boolean;
 }
 
 /** Add button, or a badge when there already is a friendship or request. */
-export default function FriendshipAction({
-  status,
-  onAdd,
-  compact = false,
-}: Props) {
-  const size = compact ? 36 : 40;
-
+export default function FriendshipAction({ status, onAdd }: Props) {
   switch (status) {
     case "none":
       return (
-        <RoundIconButton
-          icon="person-add"
-          iconSize={18}
-          size={size}
+        <IconButton
+          icon={UserPlus}
+          label="Add friend"
+          variant="paper"
           onPress={onAdd}
         />
       );
     case "pending_sent":
       return (
-        <View style={[styles.pending, compact && styles.pendingCompact]}>
+        <Animated.View entering={ZoomIn.duration(220)} style={styles.pending}>
           <Text style={styles.pendingText}>Pending</Text>
-        </View>
+        </Animated.View>
       );
     case "friend":
       return (
-        <View style={[styles.friend, { width: size, height: size }]}>
-          <Ionicons
-            name="checkmark-circle"
-            size={20}
-            color={Colors.accent.primary}
-          />
-        </View>
+        <Animated.View entering={ZoomIn.duration(220)} style={styles.friend}>
+          <CheckCircle size={24} color={Colors.accent.primary} weight="fill" />
+        </Animated.View>
       );
     default:
       return null;
@@ -52,19 +42,18 @@ export default function FriendshipAction({
 const styles = StyleSheet.create({
   pending: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    backgroundColor: Colors.background.surface,
-  },
-  pendingCompact: {
-    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: Colors.background.elevated,
   },
   pendingText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
-    color: Colors.text.muted,
+    color: Colors.text.secondary,
   },
   friend: {
+    width: 44,
+    height: 44,
     justifyContent: "center",
     alignItems: "center",
   },

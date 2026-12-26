@@ -1,33 +1,38 @@
+import Appear from "@/components/ui/appear";
+import PressableScale from "@/components/ui/pressable-scale";
 import { Colors } from "@/constants/colors";
 import { Links } from "@/constants/links";
 import { Fonts } from "@/constants/typography";
 import { signInWithOAuth } from "@/lib/auth";
-import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { GoogleLogo } from "phosphor-react-native";
+import { StyleSheet, Text, View } from "react-native";
 import AppleLoginButton from "./AppleLoginButton";
 
 export default function LoginScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.hero}>
-        <Text style={styles.title}>Recap</Text>
-        <Text style={styles.subtitle}>Shoot now, Recap later</Text>
+        <Appear index={2}>
+          <Text style={styles.title}>Recap</Text>
+        </Appear>
+        <Appear index={5}>
+          <Text style={styles.subtitle}>Shoot now, Recap later</Text>
+        </Appear>
       </View>
 
-      <View style={styles.buttons}>
+      <Appear index={8} style={styles.buttons}>
         <AppleLoginButton />
-        <TouchableOpacity
+        <PressableScale
           style={styles.googleButton}
           onPress={() => signInWithOAuth("google")}
-          activeOpacity={0.8}
         >
-          <Ionicons name="logo-google" size={16} color={Colors.text.black} />
+          <GoogleLogo size={20} color={Colors.text.black} weight="bold" />
           <Text style={styles.googleButtonText}>Continue with Google</Text>
-        </TouchableOpacity>
-      </View>
+        </PressableScale>
+      </Appear>
 
-      <View style={styles.footer}>
+      <Appear index={8} style={styles.footer}>
         <Text
           onPress={() => Linking.openURL(Links.privacy)}
           style={styles.footerLink}
@@ -40,7 +45,7 @@ export default function LoginScreen() {
         >
           Terms of Service
         </Text>
-      </View>
+      </Appear>
     </View>
   );
 }
@@ -58,18 +63,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   title: {
-    fontSize: 100,
-    fontWeight: "900",
+    fontSize: 112,
     fontFamily: Fonts.serif,
     color: Colors.text.primary,
-    letterSpacing: 4,
-    marginBottom: 12,
+    marginBottom: 4,
   },
   subtitle: {
     fontSize: 28,
-    color: Colors.text.warm,
+    fontFamily: Fonts.serifItalic,
+    color: Colors.text.secondary,
     textAlign: "center",
-    fontWeight: "400",
   },
   buttons: {
     gap: 12,
@@ -83,8 +86,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    borderWidth: 2,
-    borderColor: Colors.text.black,
     width: "100%",
     height: 60,
   },
@@ -95,13 +96,13 @@ const styles = StyleSheet.create({
   },
   footer: {
     flexDirection: "row",
-    gap: 8,
+    gap: 20,
     alignItems: "center",
     justifyContent: "center",
   },
   footerLink: {
     fontSize: 13,
-    color: Colors.text.warm,
+    color: Colors.text.muted,
     textAlign: "center",
   },
 });

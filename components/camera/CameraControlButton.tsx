@@ -1,10 +1,6 @@
+import PressableScale from "@/components/ui/pressable-scale";
 import { Colors } from "@/constants/colors";
-import {
-  StyleProp,
-  StyleSheet,
-  TouchableOpacity,
-  ViewStyle,
-} from "react-native";
+import { StyleProp, StyleSheet, ViewStyle } from "react-native";
 
 type Props = {
   icon: React.ReactNode;
@@ -18,13 +14,13 @@ export default function CameraControlButton({
   style,
 }: Readonly<Props>) {
   return (
-    <TouchableOpacity
+    <PressableScale
       style={[styles.button, style]}
       onPress={onPress}
-      activeOpacity={0.7}
+      pressedScale={0.88}
     >
       {icon}
-    </TouchableOpacity>
+    </PressableScale>
   );
 }
 
@@ -34,7 +30,7 @@ const styles = StyleSheet.create({
     height: 40,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: Colors.background.primary,
+    backgroundColor: Colors.overlay.darker,
     borderRadius: 40,
   },
 });

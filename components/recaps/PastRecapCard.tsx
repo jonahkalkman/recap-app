@@ -1,10 +1,18 @@
+import Polaroid from "@/components/ui/polaroid";
+import PressableScale from "@/components/ui/pressable-scale";
 import { Colors } from "@/constants/colors";
-import { PHOTO_GRID_SIZE } from "@/constants/layout";
+import { CARD_RADIUS, SCREEN_PADDING, SCREEN_WIDTH } from "@/constants/layout";
+import { TextStyles } from "@/constants/typography";
 import { formatCount, getClosedLabel, getRecapLabel } from "@/lib/format";
-import { THUMBNAILS_PER_RECAP } from "@/lib/recaps";
 import { PastRecap } from "@/types";
-import { Image } from "expo-image";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { CaretRight } from "phosphor-react-native";
+import { StyleSheet, Text, View } from "react-native";
+
+const CARD_PADDING = 18;
+const PHOTO_OVERLAP = 6;
+const PHOTO_ROTATIONS = [-4, 3, -2];
+const PHOTO_WIDTH =
+  (SCREEN_WIDTH - SCREEN_PADDING * 2 - CARD_PADDING * 2 + PHOTO_OVERLAP) / 3;
 
 interface Props {
   recap: PastRecap;
@@ -14,82 +22,60 @@ interface Props {
 export default function PastRecapCard({ recap, onPress }: Props) {
   const { thumbnails } = recap;
   return (
-    <TouchableOpacity
-      style={styles.card}
-      activeOpacity={0.7}
-      onPress={onPress}
-    >
+    <PressableScale style={styles.card} onPress={onPress}>
       <View style={styles.header}>
-        <Text style={styles.title} numberOfLines={1}>
-          {getRecapLabel(recap)}
-        </Text>
-        <Text style={styles.meta}>
-          {getClosedLabel(recap)}
-          {"  ·  "}
-          {formatCount(recap.photo_count, "moment")}
-        </Text>
-      </View>
-      {thumbnails.length > 0 ? (
-        <View style={styles.thumbnails}>
-          {Array.from({ length: THUMBNAILS_PER_RECAP }, (_, i) =>
-            thumbnails[i] ? (
-              <Image
-                key={i}
-                source={{ uri: thumbnails[i] }}
-                style={styles.thumbnail}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-              />
-            ) : (
-              <View key={i} style={[styles.thumbnail, styles.thumbnailEmpty]} />
-            ),
-          )}
+        <View style={styles.info}>
+          <Text style={TextStyles.recapTitle} numberOfLines={1}>
+            {getRecapLabel(recap)}
+          </Text>
+          <Text style={TextStyles.meta}>
+            {getClosedLabel(recap)}
+            {"  ·  "}
+            {formatCount(recap.photo_count, "moment")}
+          </Text>
         </View>
-      ) : (
-        <Text style={styles.noPhotos}>No moments captured</Text>
+        <CaretRight size={18} color={Colors.text.muted} weight="bold" />
+      </View>
+      {thumbnails.length > 0 && (
+        <View style={styles.photos}>
+          {thumbnails.map((url, index) => (
+            <Polaroid
+              key={index}
+              url={url}
+              width={PHOTO_WIDTH}
+              rotation={PHOTO_ROTATIONS[index % PHOTO_ROTATIONS.length]}
+              style={index > 0 && styles.overlap}
+            />
+          ))}
+        </View>
       )}
-    </TouchableOpacity>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.background.card,
-    borderRadius: 20,
-    overflow: "hidden",
+    borderRadius: CARD_RADIUS,
+    borderWidth: 1,
+    borderColor: Colors.border.subtle,
+    padding: CARD_PADDING,
+    gap: 18,
   },
   header: {
-    padding: 20,
-    paddingBottom: 12,
-    gap: 4,
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: "600",
-    color: Colors.text.primary,
-  },
-  meta: {
-    fontSize: 13,
-    color: Colors.text.subtle,
-  },
-  thumbnails: {
     flexDirection: "row",
-    gap: 2,
-    paddingHorizontal: 2,
-    paddingBottom: 2,
+    alignItems: "center",
+    gap: 12,
   },
-  thumbnail: {
+  info: {
     flex: 1,
-    height: PHOTO_GRID_SIZE,
-    borderRadius: 4,
+    gap: 2,
   },
-  thumbnailEmpty: {
-    backgroundColor: Colors.background.elevated,
+  photos: {
+    flexDirection: "row",
+    paddingBottom: 4,
   },
-  noPhotos: {
-    fontSize: 13,
-    color: Colors.text.faint,
-    paddingHorizontal: 20,
-    paddingBottom: 20,
+  overlap: {
+    marginLeft: -PHOTO_OVERLAP,
   },
 });

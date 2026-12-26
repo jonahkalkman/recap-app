@@ -1,8 +1,11 @@
+import PressableScale from "@/components/ui/pressable-scale";
 import { Colors } from "@/constants/colors";
-import { getMonthName } from "@/lib/format";
+import { COLOR_TRANSITION } from "@/constants/motion";
+import { TextStyles } from "@/constants/typography";
+import { formatCount, getMonthName } from "@/lib/format";
 import { MonthlyRecap } from "@/types";
-import { LinearGradient } from "expo-linear-gradient";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet } from "react-native";
+import Animated from "react-native-reanimated";
 
 interface Props {
   recap: MonthlyRecap;
@@ -12,75 +15,60 @@ interface Props {
 
 export default function RecapMonthCard({ recap, selected, onPress }: Props) {
   return (
-    <TouchableOpacity
-      style={[styles.card, selected && styles.cardSelected]}
+    <PressableScale
+      style={[styles.card, COLOR_TRANSITION, selected && styles.cardSelected]}
       onPress={onPress}
-      activeOpacity={0.7}
+      pressedScale={0.94}
+      accessibilityState={{ selected }}
     >
-      <LinearGradient
-        colors={
-          selected
-            ? [Colors.accent.primary, Colors.accent.primaryDark]
-            : Colors.gradients.card
-        }
-        style={styles.gradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+      <Animated.Text
+        style={[
+          styles.month,
+          COLOR_TRANSITION,
+          selected && styles.textSelected,
+        ]}
       >
-        <Text style={styles.month}>{getMonthName(recap.month, "short")}</Text>
-        <Text style={[styles.year, selected && styles.yearSelected]}>
-          {recap.year}
-        </Text>
-        <View style={[styles.badge, selected && styles.badgeSelected]}>
-          <Text style={styles.count}>{recap.photoCount}</Text>
-        </View>
-      </LinearGradient>
-    </TouchableOpacity>
+        {getMonthName(recap.month, "short")} {recap.year}
+      </Animated.Text>
+      <Animated.Text
+        style={[
+          styles.count,
+          COLOR_TRANSITION,
+          selected && styles.countSelected,
+        ]}
+      >
+        {formatCount(recap.photoCount, "moment")}
+      </Animated.Text>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
+    paddingHorizontal: 18,
+    paddingVertical: 12,
     borderRadius: 16,
-    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: Colors.border.subtle,
+    backgroundColor: Colors.background.card,
   },
   cardSelected: {
-    transform: [{ scale: 1.02 }],
-  },
-  gradient: {
-    width: 80,
-    height: 100,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 12,
+    backgroundColor: Colors.background.paper,
+    borderColor: Colors.background.paper,
   },
   month: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: Colors.text.primary,
+    ...TextStyles.recapTitle,
+    fontSize: 21,
+    lineHeight: 26,
   },
-  year: {
-    fontSize: 12,
-    color: Colors.text.muted,
-    marginTop: 2,
-  },
-  yearSelected: {
-    color: Colors.text.primary,
-    opacity: 0.8,
-  },
-  badge: {
-    marginTop: 8,
-    backgroundColor: Colors.background.surface,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  badgeSelected: {
-    backgroundColor: Colors.overlay.whiteFaint,
+  textSelected: {
+    color: Colors.text.dark,
   },
   count: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: Colors.text.primary,
+    fontSize: 13,
+    color: Colors.text.muted,
+  },
+  countSelected: {
+    color: Colors.text.darkMuted,
   },
 });

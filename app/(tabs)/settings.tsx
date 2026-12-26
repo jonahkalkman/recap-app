@@ -1,8 +1,11 @@
+import SettingsGroup from "@/components/settings/SettingsGroup";
 import SettingsItem from "@/components/settings/SettingsItem";
+import Appear from "@/components/ui/appear";
+import Screen from "@/components/ui/screen";
 import ScreenTitle from "@/components/ui/screen-title";
-import { Colors } from "@/constants/colors";
+import { SCREEN_PADDING } from "@/constants/layout";
 import { Links } from "@/constants/links";
-import { Fonts } from "@/constants/typography";
+import { TextStyles } from "@/constants/typography";
 import { supabase } from "@/lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useScrollToTop } from "@react-navigation/native";
@@ -10,9 +13,15 @@ import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import * as Updates from "expo-updates";
+import {
+  FileText,
+  Info,
+  SignOut,
+  User,
+  UserMinus,
+} from "phosphor-react-native";
 import { useRef } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 async function logOut() {
   try {
@@ -43,86 +52,70 @@ export default function SettingsScreen() {
   useScrollToTop(scrollRef);
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScrollView
-        ref={scrollRef}
-        style={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <ScreenTitle style={styles.header}>Settings</ScreenTitle>
+    <Screen>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false}>
+        <ScreenTitle>Settings</ScreenTitle>
 
-        <View style={styles.section}>
-          <SettingsItem
-            icon="person-outline"
-            label="Profile"
-            onPress={() => router.push("/profile")}
-          />
-          <SettingsItem
-            icon="mail-outline"
-            label="Remove Account"
-            onPress={() => Linking.openURL(Links.removeAccount)}
-          />
-          <SettingsItem
-            icon="document-text-outline"
-            label="Terms and Conditions"
-            onPress={() => Linking.openURL(Links.terms)}
-          />
-          <SettingsItem
-            icon="information-circle-outline"
-            label="About Us"
-            onPress={() => Linking.openURL(Links.about)}
-          />
-          <SettingsItem
-            icon="log-out-outline"
-            label="Log Out"
-            onPress={confirmLogOut}
-            destructive
-          />
+        <View style={styles.groups}>
+          <Appear index={0}>
+            <SettingsGroup>
+              <SettingsItem
+                icon={User}
+                label="Profile"
+                onPress={() => router.push("/profile")}
+              />
+            </SettingsGroup>
+          </Appear>
+          <Appear index={1}>
+            <SettingsGroup>
+              <SettingsItem
+                icon={Info}
+                label="About Us"
+                onPress={() => Linking.openURL(Links.about)}
+              />
+              <SettingsItem
+                icon={FileText}
+                label="Terms and Conditions"
+                onPress={() => Linking.openURL(Links.terms)}
+              />
+            </SettingsGroup>
+          </Appear>
+          <Appear index={2}>
+            <SettingsGroup>
+              <SettingsItem
+                icon={UserMinus}
+                label="Remove Account"
+                onPress={() => Linking.openURL(Links.removeAccount)}
+              />
+              <SettingsItem
+                icon={SignOut}
+                label="Log Out"
+                onPress={confirmLogOut}
+                destructive
+              />
+            </SettingsGroup>
+          </Appear>
         </View>
 
-        <View style={styles.appInfo}>
-          <Text style={styles.appName}>Recap</Text>
-          <Text style={styles.appVersion}>Version {Constants.expoConfig?.version}</Text>
-        </View>
+        <Appear index={3} style={styles.appInfo}>
+          <Text style={TextStyles.heading}>Recap</Text>
+          <Text style={TextStyles.meta}>
+            Version {Constants.expoConfig?.version}
+          </Text>
+        </Appear>
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background.primary,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: 16,
-  },
-  header: {
-    alignItems: "flex-start",
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-  section: {
-    marginTop: 24,
-    marginBottom: 24,
-    gap: 24,
+  groups: {
+    paddingHorizontal: SCREEN_PADDING,
+    gap: 16,
   },
   appInfo: {
-    marginTop: 24,
+    marginTop: 40,
     alignItems: "center",
     paddingBottom: 40,
-  },
-  appName: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: Colors.text.primary,
-    fontFamily: Fonts.serifItalic,
-    letterSpacing: 2,
-  },
-  appVersion: {
-    fontSize: 12,
-    color: Colors.text.secondary,
-    marginTop: 4,
   },
 });

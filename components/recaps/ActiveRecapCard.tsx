@@ -1,8 +1,13 @@
+import Polaroid from "@/components/ui/polaroid";
+import PressableScale from "@/components/ui/pressable-scale";
 import { Colors } from "@/constants/colors";
+import { CARD_RADIUS } from "@/constants/layout";
+import { TextStyles } from "@/constants/typography";
 import { formatCount, getTimeLeft } from "@/lib/format";
 import { ActiveRecap } from "@/types";
-import { ArrowRight } from "phosphor-react-native";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Camera } from "phosphor-react-native";
+import { StyleSheet, Text, View } from "react-native";
+import PulseDot from "./PulseDot";
 
 interface Props {
   recap: ActiveRecap;
@@ -11,26 +16,28 @@ interface Props {
 
 export default function ActiveRecapCard({ recap, onPress }: Props) {
   return (
-    <TouchableOpacity
-      style={styles.card}
-      activeOpacity={0.7}
-      onPress={onPress}
-    >
-      <View style={styles.left}>
-        <View style={styles.activeDot} />
-        <View style={styles.info}>
-          <Text style={styles.title} numberOfLines={1}>
-            {recap.title ?? "Untitled Recap"}
-          </Text>
-          <Text style={styles.meta}>
-            {getTimeLeft(recap.closes_at)}
-            {"  ·  "}
-            {formatCount(recap.photo_count, "moment")}
-          </Text>
-        </View>
+    <PressableScale style={styles.card} onPress={onPress}>
+      {/* Photos stay hidden until the recap closes */}
+      <View style={styles.photos}>
+        <Polaroid width={58} rotation={-9} style={styles.backPhoto} />
+        <Polaroid width={58} rotation={5} />
       </View>
-      <ArrowRight size={18} color={Colors.text.subtle} />
-    </TouchableOpacity>
+      <View style={styles.info}>
+        <View style={styles.status}>
+          <PulseDot />
+          <Text style={styles.timeLeft}>{getTimeLeft(recap.closes_at)}</Text>
+        </View>
+        <Text style={TextStyles.recapTitle} numberOfLines={1}>
+          {recap.title ?? "Untitled Recap"}
+        </Text>
+        <Text style={TextStyles.meta}>
+          {formatCount(recap.photo_count, "moment")}
+        </Text>
+      </View>
+      <View style={styles.camera}>
+        <Camera size={22} color={Colors.text.dark} weight="bold" />
+      </View>
+    </PressableScale>
   );
 }
 
@@ -38,36 +45,40 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 18,
     backgroundColor: Colors.background.card,
-    borderRadius: 20,
-    padding: 20,
+    borderRadius: CARD_RADIUS,
+    borderWidth: 1,
+    borderColor: Colors.border.subtle,
+    padding: 18,
   },
-  left: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    flex: 1,
-    marginRight: 12,
+  photos: {
+    paddingLeft: 4,
   },
-  activeDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.accent.primary,
-    flexShrink: 0,
+  backPhoto: {
+    position: "absolute",
+    left: 0,
   },
   info: {
     flex: 1,
+    gap: 1,
   },
-  title: {
-    fontSize: 17,
-    fontWeight: "600",
-    color: Colors.text.primary,
-    marginBottom: 4,
+  status: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
   },
-  meta: {
+  timeLeft: {
     fontSize: 13,
-    color: Colors.text.subtle,
+    fontWeight: "600",
+    color: Colors.accent.primary,
+  },
+  camera: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: Colors.background.paper,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

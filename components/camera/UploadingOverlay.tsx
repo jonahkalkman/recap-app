@@ -1,12 +1,17 @@
 import { Colors } from "@/constants/colors";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text } from "react-native";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 
 export default function UploadingOverlay() {
   return (
-    <View style={styles.overlay}>
+    <Animated.View
+      entering={FadeIn.duration(200)}
+      exiting={FadeOut.duration(200)}
+      style={styles.overlay}
+    >
       <ActivityIndicator size="large" color={Colors.text.primary} />
       <Text style={styles.text}>Uploading...</Text>
-    </View>
+    </Animated.View>
   );
 }
 

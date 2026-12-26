@@ -1,5 +1,6 @@
+import PressableScale from "@/components/ui/pressable-scale";
 import { Colors } from "@/constants/colors";
-import { StyleSheet, TouchableOpacity } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 type Props = {
   onPress: () => void;
@@ -11,12 +12,15 @@ export default function CaptureButton({
   disabled = false,
 }: Readonly<Props>) {
   return (
-    <TouchableOpacity
+    <PressableScale
       style={styles.button}
       onPress={onPress}
       disabled={disabled}
-      activeOpacity={0.7}
-    />
+      pressedScale={0.88}
+      accessibilityLabel="Take photo"
+    >
+      <View style={styles.inner} />
+    </PressableScale>
   );
 }
 
@@ -26,9 +30,14 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 40,
     borderWidth: 4,
-    borderColor: Colors.border.default,
+    borderColor: Colors.background.paper,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "transparent",
+  },
+  inner: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: Colors.background.paper,
   },
 });

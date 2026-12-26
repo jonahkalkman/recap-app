@@ -1,11 +1,13 @@
-import OnboardingButton from "@/components/onboarding/OnboardingButton";
 import OnboardingHeading from "@/components/onboarding/OnboardingHeading";
 import OnboardingScreen from "@/components/onboarding/OnboardingScreen";
-import { Colors } from "@/constants/colors";
-import { Ionicons } from "@expo/vector-icons";
+import Appear from "@/components/ui/appear";
+import Button from "@/components/ui/button";
+import { TextStyles } from "@/constants/typography";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
+import { ArrowRight } from "phosphor-react-native";
 import { StyleSheet, Text, View } from "react-native";
+import Animated, { ZoomIn } from "react-native-reanimated";
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -19,24 +21,28 @@ export default function WelcomeScreen() {
         />
       </View>
 
-      <Image
-        contentFit="contain"
-        source={require("@/assets/images/welcome.png")}
-        style={styles.image}
-      />
+      <Animated.View
+        entering={ZoomIn.springify().damping(14).stiffness(110).delay(150)}
+      >
+        <Image
+          contentFit="contain"
+          source={require("@/assets/images/welcome.png")}
+          style={styles.image}
+        />
+      </Animated.View>
 
-      <Text style={styles.description}>
-        Capture moments now and rediscover them later. Recap helps you preserve
-        your memories and relive them when the time is right.
-      </Text>
+      <Appear index={6}>
+        <Text style={styles.description}>
+          Capture moments now and rediscover them later. Recap helps you
+          preserve your memories and relive them when the time is right.
+        </Text>
 
-      <OnboardingButton
-        title="Get Started"
-        onPress={() => router.push("/onboarding/features")}
-        icon={
-          <Ionicons name="arrow-forward" size={20} color={Colors.text.black} />
-        }
-      />
+        <Button
+          title="Get Started"
+          onPress={() => router.push("/onboarding/features")}
+          iconRight={ArrowRight}
+        />
+      </Appear>
     </OnboardingScreen>
   );
 }
@@ -44,19 +50,16 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   hero: {
     alignItems: "center",
-    marginTop: 40,
+    marginTop: 16,
   },
   image: {
-    width: 200,
-    height: 300,
+    width: 250,
+    height: 336,
     alignSelf: "center",
   },
   description: {
-    fontSize: 16,
-    color: Colors.text.secondary,
+    ...TextStyles.body,
     textAlign: "center",
-    lineHeight: 24,
-    fontWeight: "300",
-    marginBottom: 40,
+    marginBottom: 32,
   },
 });

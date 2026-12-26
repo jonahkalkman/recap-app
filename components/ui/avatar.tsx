@@ -1,11 +1,12 @@
 import { Colors } from "@/constants/colors";
+import { Fonts } from "@/constants/typography";
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 
 const SIZES = {
-  small: { size: 40, fontSize: 18 },
-  medium: { size: 48, fontSize: 20 },
-  large: { size: 80, fontSize: 32 },
+  small: { size: 40, fontSize: 22 },
+  medium: { size: 48, fontSize: 27 },
+  large: { size: 104, fontSize: 56 },
 } as const;
 
 interface Props {
@@ -24,7 +25,14 @@ export default function Avatar({ url, name, size = "medium" }: Props) {
   };
 
   if (url) {
-    return <Image source={{ uri: url }} style={shape} contentFit="cover" />;
+    return (
+      <Image
+        source={{ uri: url }}
+        style={shape}
+        contentFit="cover"
+        transition={250}
+      />
+    );
   }
 
   return (
@@ -38,12 +46,12 @@ export default function Avatar({ url, name, size = "medium" }: Props) {
 
 const styles = StyleSheet.create({
   fallback: {
-    backgroundColor: Colors.accent.primary,
+    backgroundColor: Colors.accent.wine,
     justifyContent: "center",
     alignItems: "center",
   },
   initial: {
-    fontWeight: "700",
+    fontFamily: Fonts.serif,
     color: Colors.text.primary,
   },
 });

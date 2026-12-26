@@ -1,101 +1,95 @@
 import { Colors } from "@/constants/colors";
-import { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
-
-const SPRING = { damping: 18, stiffness: 320, mass: 0.4 };
+import { COLOR_TRANSITION } from "@/constants/motion";
+import { Icon } from "phosphor-react-native";
+import {
+  ActivityIndicator,
+  StyleProp,
+  StyleSheet,
+  Text,
+  ViewStyle,
+} from "react-native";
+import PressableScale from "./pressable-scale";
 
 interface Props {
   title: string;
   onPress: () => void;
-  icon?: ReactNode;
-  variant?: "solid" | "outline";
-  iconRight?: ReactNode;
+  variant?: "primary" | "secondary";
+  icon?: Icon;
+  iconRight?: Icon;
+  disabled?: boolean;
+  loading?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
-export default function NativeButton({
+/** The app's pill button: cream paper, or outlined when secondary. */
+export default function Button({
   title,
   onPress,
-  icon,
-  variant = "solid",
-  iconRight,
+  variant = "primary",
+  icon: LeftIcon,
+  iconRight: RightIcon,
+  disabled = false,
+  loading = false,
+  style,
 }: Props) {
-  const isOutline = variant === "outline";
-  const scale = useSharedValue(1);
-  const opacity = useSharedValue(1);
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-    opacity: opacity.value,
-  }));
-
-  const animateTo = (nextScale: number, nextOpacity: number) => {
-    scale.value = withSpring(nextScale, SPRING);
-    opacity.value = withSpring(nextOpacity, SPRING);
-  };
+  const isPrimary = variant === "primary";
+  const color = isPrimary ? Colors.text.dark : Colors.text.primary;
 
   return (
-    <Pressable
+    <PressableScale
+      style={[
+        styles.button,
+        isPrimary ? styles.primary : styles.secondary,
+        COLOR_TRANSITION,
+        disabled && styles.disabled,
+        style,
+      ]}
       onPress={onPress}
-      onPressIn={() => animateTo(0.98, 0.7)}
-      onPressOut={() => animateTo(1, 1)}
-      android_ripple={{
-        color: isOutline ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.1)",
-      }}
+      disabled={disabled || loading}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
     >
-      <Animated.View
-        style={[
-          styles.button,
-          isOutline ? styles.outline : styles.solid,
-          { justifyContent: iconRight ? "space-between" : "center" },
-          animatedStyle,
-        ]}
-      >
-        <View style={styles.content}>
-          {icon}
-          <Text style={[styles.title, isOutline && styles.outlineTitle]}>
+      {loading ? (
+        <ActivityIndicator size="small" color={color} />
+      ) : (
+        <>
+          {LeftIcon && <LeftIcon size={20} color={color} weight="bold" />}
+          <Text style={[styles.title, { color }]} numberOfLines={1}>
             {title}
           </Text>
-        </View>
-        {iconRight}
-      </Animated.View>
-    </Pressable>
+          {RightIcon && <RightIcon size={20} color={color} weight="bold" />}
+        </>
+      )}
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 18,
-    paddingHorizontal: 24,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: Colors.text.primary,
-  },
-  solid: {
-    backgroundColor: Colors.background.white,
-  },
-  outline: {
-    backgroundColor: "transparent",
-  },
-  content: {
+    alignSelf: "stretch",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
+    gap: 10,
+    height: 58,
+    paddingHorizontal: 20,
+    borderRadius: 29,
+    borderWidth: 1,
+  },
+  primary: {
+    backgroundColor: Colors.background.paper,
+    borderColor: Colors.background.paper,
+  },
+  secondary: {
+    // See-through, so it also works on the glass sheets
+    backgroundColor: Colors.glass.control,
+    borderColor: Colors.border.strong,
+  },
+  disabled: {
+    opacity: 0.35,
   },
   title: {
-    color: Colors.text.black,
-    textAlign: "center",
-    fontWeight: "500",
-    fontSize: 16,
-  },
-  outlineTitle: {
-    color: Colors.text.primary,
+    fontSize: 17,
+    fontWeight: "600",
+    flexShrink: 1,
   },
 });

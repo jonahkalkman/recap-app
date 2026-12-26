@@ -1,7 +1,8 @@
+import Button from "@/components/ui/button";
 import { Colors } from "@/constants/colors";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { CalendarDots, PencilSimple } from "phosphor-react-native";
+import { ArrowRight, CalendarDots, PencilSimple } from "phosphor-react-native";
 import { ReactNode, Ref, useImperativeHandle, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import PolaroidStack, { PhotoCard } from "./PolaroidStack";
@@ -11,7 +12,7 @@ import {
   RecapSheet,
   RecapSheetRef,
   ShareOptions,
-  SheetButton,
+  SheetStep,
   SheetTitle,
 } from "./RecapSheet";
 
@@ -72,12 +73,12 @@ export function PlanRecapSheet({ ref, photos, safeBottom, onSchedule }: Props) {
   }));
 
   const nameChip = (
-    <SummaryChip icon={<PencilSimple size={16} color={Colors.text.subtle} />}>
+    <SummaryChip icon={<PencilSimple size={16} color={Colors.text.secondary} />}>
       {name}
     </SummaryChip>
   );
   const dateChip = (label: string) => (
-    <SummaryChip icon={<CalendarDots size={16} color={Colors.text.subtle} />}>
+    <SummaryChip icon={<CalendarDots size={16} color={Colors.text.secondary} />}>
       {label}
     </SummaryChip>
   );
@@ -90,9 +91,9 @@ export function PlanRecapSheet({ ref, photos, safeBottom, onSchedule }: Props) {
       showClose={step === 1}
     >
       {step === 1 && (
-        <>
+        <SheetStep>
           <SheetTitle>Name your Recap</SheetTitle>
-          <PolaroidStack photos={photos} variant="mini" />
+          <PolaroidStack photos={photos} />
           <RecapNameInput
             value={name}
             onChangeText={setName}
@@ -101,16 +102,17 @@ export function PlanRecapSheet({ ref, photos, safeBottom, onSchedule }: Props) {
               if (hasName) setStep(2);
             }}
           />
-          <SheetButton
-            label="Continue"
+          <Button
+            iconRight={ArrowRight}
+            title="Continue"
             onPress={() => setStep(2)}
             disabled={!hasName}
           />
-        </>
+        </SheetStep>
       )}
 
       {step === 2 && (
-        <>
+        <SheetStep>
           <SheetTitle>When should it start?</SheetTitle>
           {nameChip}
           <View style={styles.datePicker}>
@@ -126,12 +128,16 @@ export function PlanRecapSheet({ ref, photos, safeBottom, onSchedule }: Props) {
               textColor={Colors.text.primary}
             />
           </View>
-          <SheetButton label="Continue" onPress={() => setStep(3)} />
-        </>
+          <Button
+            iconRight={ArrowRight}
+            title="Continue"
+            onPress={() => setStep(3)}
+          />
+        </SheetStep>
       )}
 
       {step === 3 && (
-        <>
+        <SheetStep>
           <SheetTitle>How long should it last?</SheetTitle>
           <View style={styles.summary}>
             {nameChip}
@@ -139,18 +145,22 @@ export function PlanRecapSheet({ ref, photos, safeBottom, onSchedule }: Props) {
               formatPlanDate(date, { hour: "numeric", minute: "2-digit" }),
             )}
           </View>
-          <PolaroidStack photos={photos} variant="mini" />
+          <PolaroidStack photos={photos} />
           <DurationPicker
             options={DURATION_OPTIONS}
             selectedIndex={selectedDuration}
             onSelect={setSelectedDuration}
           />
-          <SheetButton label="Continue" onPress={() => setStep(4)} />
-        </>
+          <Button
+            iconRight={ArrowRight}
+            title="Continue"
+            onPress={() => setStep(4)}
+          />
+        </SheetStep>
       )}
 
       {step === 4 && (
-        <>
+        <SheetStep>
           <SheetTitle>Share it with your friends</SheetTitle>
           <View style={styles.summary}>
             {nameChip}
@@ -158,10 +168,14 @@ export function PlanRecapSheet({ ref, photos, safeBottom, onSchedule }: Props) {
               `${formatPlanDate(date)} · ${DURATION_OPTIONS[selectedDuration]}`,
             )}
           </View>
-          <PolaroidStack photos={photos} variant="mini" />
+          <PolaroidStack photos={photos} />
           <ShareOptions />
-          <SheetButton label="Schedule Recap" onPress={onSchedule} />
-        </>
+          <Button
+            iconRight={ArrowRight}
+            title="Schedule Recap"
+            onPress={onSchedule}
+          />
+        </SheetStep>
       )}
     </RecapSheet>
   );
@@ -175,7 +189,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: Colors.background.card,
+    backgroundColor: Colors.glass.control,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
@@ -183,7 +197,7 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: 13,
     fontWeight: "500",
-    color: Colors.text.subtle,
+    color: Colors.text.secondary,
   },
   summary: {
     flexDirection: "row",

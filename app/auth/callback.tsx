@@ -1,75 +1,33 @@
+import { Colors } from "@/constants/colors";
+import { getPostAuthRoute, setSessionFromUrl } from "@/lib/auth";
 import * as Linking from "expo-linking";
-import { useRouter } from "expo-router";
+import { router } from "expo-router";
 import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { hasCompletedOnboarding } from "../../lib/onboarding";
-import { supabase } from "../../lib/supabase";
 
+async function handleAuthUrl(url: string) {
+  try {
+    const signedIn = await setSessionFromUrl(url);
+    router.replace(signedIn ? await getPostAuthRoute() : "/");
+  } catch (error) {
+    console.error("Error handling auth callback:", error);
+    router.replace(await getPostAuthRoute());
+  }
+}
+
+/** Handles the redirect of an OAuth provider. */
 export default function AuthCallback() {
-  const router = useRouter();
-
   useEffect(() => {
-    // Handle the OAuth callback
-    const handleCallback = async () => {
-      const url = await Linking.getInitialURL();
-
-      if (url) {
-        await handleAuthUrl(url);
-      }
-    };
-
-    // Listen for incoming links while on this screen
-    const subscription = Linking.addEventListener("url", async (event) => {
-      await handleAuthUrl(event.url);
+    Linking.getInitialURL().then((url) => {
+      if (url) handleAuthUrl(url);
     });
 
-    handleCallback();
-
+    // Listen for incoming links while on this screen
+    const subscription = Linking.addEventListener("url", ({ url }) =>
+      handleAuthUrl(url),
+    );
     return () => subscription.remove();
   }, []);
-
-  const handleAuthUrl = async (url: string) => {
-    try {
-      const parsedUrl = new URL(url);
-
-      // Supabase returns tokens in hash fragment
-      const hashParams = new URLSearchParams(parsedUrl.hash.slice(1));
-      const accessToken = hashParams.get("access_token");
-      const refreshToken = hashParams.get("refresh_token");
-
-      if (accessToken && refreshToken) {
-        const { error } = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
-
-        if (error) {
-          console.error("Error setting session:", error);
-        } else {
-          // Check if user has completed onboarding
-          const completed = await hasCompletedOnboarding();
-          if (completed) {
-            router.replace("/(tabs)");
-          } else {
-            router.replace("/onboarding/welcome");
-          }
-          return;
-        }
-      }
-
-      // Fallback: Navigate to home after handling
-      router.replace("/");
-    } catch (error) {
-      console.error("Error handling auth callback:", error);
-      // On error, check onboarding status
-      const completed = await hasCompletedOnboarding();
-      if (completed) {
-        router.replace("/(tabs)");
-      } else {
-        router.replace("/onboarding/welcome");
-      }
-    }
-  };
 
   return (
     <View style={styles.container}>
@@ -83,6 +41,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: Colors.background.white,
   },
 });

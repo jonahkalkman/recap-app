@@ -8,8 +8,8 @@ export const Colors = {
   // BACKGROUND COLORS
   // ============================================
   background: {
-    /** Main app background - dark wine/burgundy */
-    primary: "#17100F",
+    /** Main app background - dark */
+    primary: "#1f1f1f",
     /** Secondary background for surfaces - dark */
     secondary: "#1a1a1a",
     /** Tertiary background - darkest */
@@ -18,6 +18,14 @@ export const Colors = {
     dark: "#1a0d0f",
     /** Card backgrounds - dark mode */
     card: "#2a2a2a",
+    /** Raised or selected surfaces on top of cards */
+    elevated: "#3a3a3a",
+    /** Filled pill buttons inside sheets */
+    pill: "#5e5e5e",
+    /** Off-white photo paper */
+    paper: "#fdfdfd",
+    /** Empty photo placeholder */
+    placeholder: "#e8e8e8",
     /** Light cream surface */
     surface: "#f0ebe6",
     /** Lighter surface variant */
@@ -42,6 +50,14 @@ export const Colors = {
     muted: "#888",
     /** Darker muted text */
     mutedDark: "#666",
+    /** Subtle text - titles and metadata on dark backgrounds */
+    subtle: "#5c5c5c",
+    /** Faintest text - secondary hints on dark backgrounds */
+    faint: "#3a3a3a",
+    /** Disabled text and spinners */
+    disabled: "#999",
+    /** Warm gray used on the login screen */
+    warm: "#a6a09b",
     /** Dark text for light backgrounds */
     dark: "#1a1a1a",
     /** Pure black text */
@@ -54,6 +70,8 @@ export const Colors = {
   accent: {
     /** Primary accent - green */
     primary: "#1DB954",
+    /** Darker end of the accent gradient */
+    primaryDark: "#17a34a",
     /** Active/selected state - cream yellow */
     active: "#F5F5DE",
     /** Link color */
@@ -84,6 +102,10 @@ export const Colors = {
     light: "#ccc",
     /** Muted border - darker */
     muted: "#4a4a4a",
+    /** Subtle border on dark surfaces */
+    subtle: "#5c5c5c",
+    /** Highlighted border for selected items */
+    selected: "#fdfdfd",
   },
 
   // ============================================
@@ -108,6 +130,8 @@ export const Colors = {
     darker: "rgba(0,0,0,0.6)",
     /** White overlay with transparency */
     white: "rgba(255, 255, 255, 0.4)",
+    /** Faint white overlay for badges on colored surfaces */
+    whiteFaint: "rgba(255, 255, 255, 0.2)",
   },
 
   // ============================================
@@ -137,7 +161,7 @@ export const Colors = {
   // ============================================
   tabBar: {
     /** Tab bar background */
-    background: "#17100F",
+    background: "#1f1f1f",
     /** Active tab tint */
     activeTint: "#F5F5DE",
     /** Inactive tab tint */

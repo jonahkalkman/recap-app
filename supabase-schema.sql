@@ -117,6 +117,70 @@ CREATE POLICY "Users can delete their own photos"
   ON photos FOR DELETE
   USING (auth.uid() = user_id);
 
+-- Recap reactions table for emoji reactions and comments on friends' recaps
+CREATE TABLE IF NOT EXISTS recap_reactions (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  recap_id UUID NOT NULL REFERENCES recaps(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK (type IN ('emoji', 'comment')),
+  content TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Prevent duplicate emoji reactions (same user, same recap, same emoji)
+CREATE UNIQUE INDEX IF NOT EXISTS unique_emoji_reaction
+  ON recap_reactions(recap_id, user_id, content) WHERE type = 'emoji';
+
+CREATE INDEX IF NOT EXISTS idx_recap_reactions_recap_id ON recap_reactions(recap_id);
+CREATE INDEX IF NOT EXISTS idx_recap_reactions_user_id ON recap_reactions(user_id);
+
+-- Enable RLS
+ALTER TABLE recap_reactions ENABLE ROW LEVEL SECURITY;
+
+-- Drop existing policies if they exist
+DROP POLICY IF EXISTS "Users can view reactions on their own recaps" ON recap_reactions;
+DROP POLICY IF EXISTS "Users can view their own reactions" ON recap_reactions;
+DROP POLICY IF EXISTS "Users can insert reactions on friends recaps" ON recap_reactions;
+DROP POLICY IF EXISTS "Users can delete their own reactions" ON recap_reactions;
+
+-- Recap owners can see all reactions on their recaps
+CREATE POLICY "Users can view reactions on their own recaps"
+  ON recap_reactions FOR SELECT
+  USING (
+    EXISTS (
+      SELECT 1 FROM recaps
+      WHERE recaps.id = recap_reactions.recap_id
+      AND recaps.user_id = auth.uid()
+    )
+  );
+
+-- Users can see their own reactions
+CREATE POLICY "Users can view their own reactions"
+  ON recap_reactions FOR SELECT
+  USING (auth.uid() = user_id);
+
+-- Users can react to friends' recaps
+CREATE POLICY "Users can insert reactions on friends recaps"
+  ON recap_reactions FOR INSERT
+  WITH CHECK (
+    auth.uid() = user_id
+    AND EXISTS (
+      SELECT 1 FROM recaps
+      JOIN friendships ON (
+        (friendships.requester_id = auth.uid() AND friendships.addressee_id = recaps.user_id)
+        OR
+        (friendships.addressee_id = auth.uid() AND friendships.requester_id = recaps.user_id)
+      )
+      WHERE recaps.id = recap_reactions.recap_id
+      AND friendships.status = 'accepted'
+    )
+  );
+
+-- Users can delete their own reactions
+CREATE POLICY "Users can delete their own reactions"
+  ON recap_reactions FOR DELETE
+  USING (auth.uid() = user_id);
+
 -- Function to automatically update updated_at timestamp
 CREATE OR REPLACE FUNCTION update_updated_at_column()
 RETURNS TRIGGER AS $$
@@ -242,4 +306,23 @@ CREATE POLICY "Users can delete their own photos"
     auth.uid() IS NOT NULL AND
     (storage.foldername(name))[1] = auth.uid()::text
   );
+
+-- ============================================
+-- MIGRATION: Pivot to event-based recaps
+-- Run this in Supabase SQL Editor
+-- ============================================
+
+-- Add title column
+ALTER TABLE recaps ADD COLUMN IF NOT EXISTS title TEXT;
+
+-- Add closes_at column (when the recap locks and photos are revealed)
+ALTER TABLE recaps ADD COLUMN IF NOT EXISTS closes_at TIMESTAMP WITH TIME ZONE;
+
+-- Allow multiple recaps per user (drop the month/year unique constraint)
+ALTER TABLE recaps DROP CONSTRAINT IF EXISTS recaps_user_id_month_year_key;
+
+-- Make month and year optional (new recaps don't need them)
+ALTER TABLE recaps ALTER COLUMN month DROP NOT NULL;
+ALTER TABLE recaps ALTER COLUMN year DROP NOT NULL;
+ALTER TABLE recaps DROP CONSTRAINT IF EXISTS recaps_month_check;
 

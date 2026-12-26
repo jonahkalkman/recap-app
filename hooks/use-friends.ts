@@ -1,34 +1,67 @@
+import { fetchRecapPhotos } from "@/lib/photos";
+import { PROFILE_FIELDS } from "@/lib/profiles";
 import { supabase } from "@/lib/supabase";
+import {
+  Friend,
+  FriendRecap,
+  FriendRequest,
+  FriendshipStatus,
+  Profile,
+} from "@/types";
 import { useCallback, useEffect, useState } from "react";
 
-export interface Profile {
-  id: string;
-  username: string;
-  display_name: string | null;
-  avatar_url: string | null;
+const SEARCH_LIMIT = 10;
+
+/** Await a write and log its error. Returns whether it succeeded. */
+async function succeeds(
+  action: string,
+  query: PromiseLike<{ error: unknown }>,
+): Promise<boolean> {
+  try {
+    const { error } = await query;
+    if (error) console.error(`Error ${action}:`, error);
+    return !error;
+  } catch (error) {
+    console.error(`Error ${action}:`, error);
+    return false;
+  }
 }
 
-export interface FriendRequest {
-  id: string;
-  requester_id: string;
-  created_at: string;
-  profiles: Profile;
+/** Accepted friendships where the user is on the given side. */
+async function fetchFriendsAs(
+  side: "requester_id" | "addressee_id",
+  userId: string,
+): Promise<Friend[]> {
+  const friendColumn = side === "requester_id" ? "addressee_id" : "requester_id";
+  const { data, error } = await supabase
+    .from("friendships")
+    .select(
+      `friend_id:${friendColumn}, friends_since:created_at, profiles:${friendColumn} (${PROFILE_FIELDS})`,
+    )
+    .eq(side, userId)
+    .eq("status", "accepted");
+  if (error) throw error;
+
+  return data as unknown as Friend[];
 }
 
-export interface Friend {
-  friend_id: string;
-  friends_since: string;
-  profiles: Profile;
-}
+async function fetchFriendRecap(
+  friend: Friend,
+  month: number,
+  year: number,
+): Promise<FriendRecap | null> {
+  const { data: recap } = await supabase
+    .from("recaps")
+    .select("id")
+    .eq("user_id", friend.friend_id)
+    .eq("month", month)
+    .eq("year", year)
+    .single();
+  if (!recap) return null;
 
-export interface FriendRecap {
-  friend: Friend;
-  photos: {
-    name: string;
-    url: string;
-    created_at?: string;
-  }[];
-  photoCount: number;
+  const photos = await fetchRecapPhotos(recap.id);
+  if (photos.length === 0) return null;
+  return { recapId: recap.id, friend, photos, photoCount: photos.length };
 }
 
 export function useFriends(userId: string | undefined) {
@@ -36,379 +69,179 @@ export function useFriends(userId: string | undefined) {
   const [pendingRequests, setPendingRequests] = useState<FriendRequest[]>([]);
   const [sentRequests, setSentRequests] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  // Fetch all accepted friends
   const fetchFriends = useCallback(async (): Promise<Friend[] | undefined> => {
     if (!userId) return;
-
     try {
-      // Get friendships where user is requester
-      const { data: asRequester, error: error1 } = await supabase
-        .from("friendships")
-        .select(
-          `
-          addressee_id,
-          created_at,
-          profiles:addressee_id (id, username, display_name, avatar_url)
-        `
-        )
-        .eq("requester_id", userId)
-        .eq("status", "accepted");
-
-      // Get friendships where user is addressee
-      const { data: asAddressee, error: error2 } = await supabase
-        .from("friendships")
-        .select(
-          `
-          requester_id,
-          created_at,
-          profiles:requester_id (id, username, display_name, avatar_url)
-        `
-        )
-        .eq("addressee_id", userId)
-        .eq("status", "accepted");
-
-      if (error1 || error2) {
-        console.error("Error fetching friends:", error1 || error2);
-        return;
-      }
-
-      const allFriends: Friend[] = [
-        ...(asRequester || []).map((f: any) => ({
-          friend_id: f.addressee_id,
-          friends_since: f.created_at,
-          profiles: f.profiles,
-        })),
-        ...(asAddressee || []).map((f: any) => ({
-          friend_id: f.requester_id,
-          friends_since: f.created_at,
-          profiles: f.profiles,
-        })),
-      ];
+      const [asRequester, asAddressee] = await Promise.all([
+        fetchFriendsAs("requester_id", userId),
+        fetchFriendsAs("addressee_id", userId),
+      ]);
+      const allFriends = [...asRequester, ...asAddressee];
       setFriends(allFriends);
       return allFriends;
-    } catch (err) {
-      console.error("Error:", err);
-      setError("Failed to fetch friends");
-      return;
+    } catch (error) {
+      console.error("Error fetching friends:", error);
     }
   }, [userId]);
 
-  // Fetch pending friend requests received
+  /** Requests other users sent to this user. */
   const fetchPendingRequests = useCallback(async () => {
     if (!userId) return;
-
     try {
       const { data, error } = await supabase
         .from("friendships")
         .select(
-          `
-          id,
-          requester_id,
-          created_at,
-          profiles:requester_id (id, username, display_name, avatar_url)
-        `
+          `id, requester_id, created_at, profiles:requester_id (${PROFILE_FIELDS})`,
         )
         .eq("addressee_id", userId)
         .eq("status", "pending");
-
-      if (error) {
-        console.error("Error fetching pending requests:", error);
-        return;
-      }
-
+      if (error) throw error;
       setPendingRequests(data as unknown as FriendRequest[]);
-    } catch (err) {
-      console.error("Error:", err);
+    } catch (error) {
+      console.error("Error fetching pending requests:", error);
     }
   }, [userId]);
 
-  // Fetch sent requests (to show pending status on search)
+  /** Ids of users this user sent a request to. */
   const fetchSentRequests = useCallback(async () => {
     if (!userId) return;
-
     try {
       const { data, error } = await supabase
         .from("friendships")
         .select("addressee_id")
         .eq("requester_id", userId)
         .eq("status", "pending");
-
-      if (error) {
-        console.error("Error fetching sent requests:", error);
-        return;
-      }
-
-      setSentRequests(data?.map((r) => r.addressee_id) || []);
-    } catch (err) {
-      console.error("Error:", err);
+      if (error) throw error;
+      setSentRequests(data.map((request) => request.addressee_id));
+    } catch (error) {
+      console.error("Error fetching sent requests:", error);
     }
   }, [userId]);
 
-  // Search users by username
-  const searchUsers = async (query: string): Promise<Profile[]> => {
-    if (!query.trim() || !userId) return [];
+  const refresh = useCallback(async (): Promise<Friend[] | undefined> => {
+    const [updatedFriends] = await Promise.all([
+      fetchFriends(),
+      fetchPendingRequests(),
+      fetchSentRequests(),
+    ]);
+    return updatedFriends;
+  }, [fetchFriends, fetchPendingRequests, fetchSentRequests]);
 
+  useEffect(() => {
+    if (!userId) return;
+    setLoading(true);
+    refresh().finally(() => setLoading(false));
+  }, [userId, refresh]);
+
+  const searchUsers = useCallback(async (query: string): Promise<Profile[]> => {
+    if (!query.trim() || !userId) return [];
     try {
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, username, display_name, avatar_url")
+        .select(PROFILE_FIELDS)
         .ilike("username", `%${query}%`)
         .neq("id", userId)
-        .limit(10);
-
-      if (error) {
-        console.error("Error searching users:", error);
-        return [];
-      }
-
-      return data || [];
-    } catch (err) {
-      console.error("Error:", err);
+        .limit(SEARCH_LIMIT);
+      if (error) throw error;
+      return data;
+    } catch (error) {
+      console.error("Error searching users:", error);
       return [];
     }
-  };
+  }, [userId]);
 
-  // Send friend request
   const sendFriendRequest = async (addresseeId: string): Promise<boolean> => {
     if (!userId) return false;
-
-    try {
-      const { error } = await supabase.from("friendships").insert({
+    const success = await succeeds(
+      "sending friend request",
+      supabase.from("friendships").insert({
         requester_id: userId,
         addressee_id: addresseeId,
         status: "pending",
-      });
-
-      if (error) {
-        console.error("Error sending friend request:", error);
-        return false;
-      }
-
-      setSentRequests((prev) => [...prev, addresseeId]);
-      return true;
-    } catch (err) {
-      console.error("Error:", err);
-      return false;
-    }
+      }),
+    );
+    if (success) setSentRequests((prev) => [...prev, addresseeId]);
+    return success;
   };
 
-  // Accept friend request
+  const updateRequest = (
+    friendshipId: string,
+    status: "accepted" | "rejected",
+  ) =>
+    succeeds(
+      `marking friend request as ${status}`,
+      supabase
+        .from("friendships")
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq("id", friendshipId),
+    );
+
   const acceptFriendRequest = async (
-    friendshipId: string
+    friendshipId: string,
   ): Promise<boolean> => {
-    try {
-      const { error } = await supabase
-        .from("friendships")
-        .update({ status: "accepted", updated_at: new Date().toISOString() })
-        .eq("id", friendshipId);
-
-      if (error) {
-        console.error("Error accepting friend request:", error);
-        return false;
-      }
-
-      // Refresh lists
-      await Promise.all([fetchFriends(), fetchPendingRequests()]);
-      return true;
-    } catch (err) {
-      console.error("Error:", err);
-      return false;
-    }
+    const success = await updateRequest(friendshipId, "accepted");
+    if (success) await Promise.all([fetchFriends(), fetchPendingRequests()]);
+    return success;
   };
 
-  // Reject friend request
   const rejectFriendRequest = async (
-    friendshipId: string
+    friendshipId: string,
   ): Promise<boolean> => {
-    try {
-      const { error } = await supabase
-        .from("friendships")
-        .update({ status: "rejected", updated_at: new Date().toISOString() })
-        .eq("id", friendshipId);
-
-      if (error) {
-        console.error("Error rejecting friend request:", error);
-        return false;
-      }
-
-      await fetchPendingRequests();
-      return true;
-    } catch (err) {
-      console.error("Error:", err);
-      return false;
-    }
+    const success = await updateRequest(friendshipId, "rejected");
+    if (success) await fetchPendingRequests();
+    return success;
   };
 
-  // Remove friend
   const removeFriend = async (friendId: string): Promise<boolean> => {
     if (!userId) return false;
-
-    try {
-      const { error } = await supabase
+    const success = await succeeds(
+      "removing friend",
+      supabase
         .from("friendships")
         .delete()
         .or(
-          `and(requester_id.eq.${userId},addressee_id.eq.${friendId}),and(requester_id.eq.${friendId},addressee_id.eq.${userId})`
-        );
-
-      if (error) {
-        console.error("Error removing friend:", error);
-        return false;
-      }
-
-      await fetchFriends();
-      return true;
-    } catch (err) {
-      console.error("Error:", err);
-      return false;
-    }
+          `and(requester_id.eq.${userId},addressee_id.eq.${friendId}),and(requester_id.eq.${friendId},addressee_id.eq.${userId})`,
+        ),
+    );
+    if (success) await fetchFriends();
+    return success;
   };
 
-  // Get friends' recaps (photos) for specified month
+  /** Friends' recaps with photos for a month (1-12), by default the current. */
   const getFriendsRecaps = useCallback(
     async (
-      friendsToUse?: Friend[],
-      targetMonth?: number,
-      targetYear?: number
+      friendsToUse: Friend[] = friends,
+      month = new Date().getMonth() + 1,
+      year = new Date().getFullYear(),
     ): Promise<FriendRecap[]> => {
-      const friendsList = friendsToUse || friends;
-      console.log("getFriendsRecaps called");
-      console.log("friends", friendsList.length);
-      if (!friendsList.length) return [];
-
       try {
-        // Get month and year to fetch (default to current month)
-        const now = new Date();
-        const month = targetMonth ?? now.getMonth() + 1; // 1-12
-        const year = targetYear ?? now.getFullYear();
-
         const recaps = await Promise.all(
-          friendsList.map(async (friend) => {
-            // Find recap for current month
-            const { data: recap, error: recapError } = await supabase
-              .from("recaps")
-              .select("id")
-              .eq("user_id", friend.friend_id)
-              .eq("month", month)
-              .eq("year", year)
-              .single();
-
-            if (recapError || !recap) {
-              return {
-                friend,
-                photos: [],
-                photoCount: 0,
-              };
-            }
-
-            // Get all photos for this recap from database
-            const { data: photosData, error: photosError } = await supabase
-              .from("photos")
-              .select("storage_path, created_at")
-              .eq("recap_id", recap.id)
-              .order("created_at", { ascending: false });
-
-            if (photosError || !photosData || photosData.length === 0) {
-              return {
-                friend,
-                photos: [],
-                photoCount: 0,
-              };
-            }
-
-            // Get signed URLs for each photo
-            const photoPromises = photosData.map(
-              async (
-                photo
-              ): Promise<{
-                name: string;
-                url: string;
-                created_at?: string;
-              } | null> => {
-                const { data: signedUrlData, error: urlError } =
-                  await supabase.storage
-                    .from("photos")
-                    .createSignedUrl(photo.storage_path, 60 * 60 * 24 * 7); // 7 days
-
-                if (urlError) {
-                  console.error("Error creating signed URL:", urlError);
-                  return null;
-                }
-
-                const fileName = photo.storage_path.split("/").pop() || "";
-
-                return {
-                  name: fileName,
-                  url: signedUrlData.signedUrl,
-                  created_at: photo.created_at || undefined,
-                };
-              }
-            );
-
-            const photos = (await Promise.all(photoPromises)).filter(
-              (p): p is { name: string; url: string; created_at?: string } =>
-                p !== null
-            );
-
-            return {
-              friend,
-              photos,
-              photoCount: photos.length,
-            };
-          })
+          friendsToUse.map((friend) => fetchFriendRecap(friend, month, year)),
         );
-
-        return recaps.filter((r) => r.photoCount > 0) as FriendRecap[];
-      } catch (err) {
-        console.error("Error:", err);
+        return recaps.filter((recap): recap is FriendRecap => recap !== null);
+      } catch (error) {
+        console.error("Error fetching friends' recaps:", error);
         return [];
       }
     },
-    [friends]
+    [friends],
   );
 
-  // Check if user is already a friend or has pending request
-  const getFriendshipStatus = (
-    targetUserId: string
-  ): "friend" | "pending_sent" | "pending_received" | "none" => {
-    if (friends.some((f) => f.friend_id === targetUserId)) {
-      return "friend";
-    }
-    if (sentRequests.includes(targetUserId)) {
-      return "pending_sent";
-    }
+  const getFriendshipStatus = (targetUserId: string): FriendshipStatus => {
+    if (friends.some((f) => f.friend_id === targetUserId)) return "friend";
+    if (sentRequests.includes(targetUserId)) return "pending_sent";
     if (pendingRequests.some((r) => r.requester_id === targetUserId)) {
       return "pending_received";
     }
     return "none";
   };
 
-  // Initial fetch
-  useEffect(() => {
-
-    const fetchAll = async () => {
-      setLoading(true);
-      await Promise.all([
-        fetchFriends(),
-        fetchPendingRequests(),
-        fetchSentRequests(),
-      ]);
-      setLoading(false);
-    };
-
-    if (userId) {
-      fetchAll();
-    }
-  }, [userId, fetchFriends, fetchPendingRequests, fetchSentRequests]);
-
   return {
     friends,
     pendingRequests,
     sentRequests,
     loading,
-    error,
     searchUsers,
     sendFriendRequest,
     acceptFriendRequest,
@@ -416,13 +249,6 @@ export function useFriends(userId: string | undefined) {
     removeFriend,
     getFriendsRecaps,
     getFriendshipStatus,
-    refresh: async (): Promise<Friend[]> => {
-      const [updatedFriends] = await Promise.all([
-        fetchFriends(),
-        fetchPendingRequests(),
-        fetchSentRequests(),
-      ]);
-      return updatedFriends || friends;
-    },
+    refresh,
   };
 }

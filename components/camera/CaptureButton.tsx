@@ -16,7 +16,7 @@ export default function CaptureButton({
       onPress={onPress}
       disabled={disabled}
       activeOpacity={0.7}
-    ></TouchableOpacity>
+    />
   );
 }
 

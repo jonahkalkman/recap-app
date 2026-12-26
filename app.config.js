@@ -1,10 +1,9 @@
-import { ConfigContext, ExpoConfig } from "expo/config";
-
-export default ({ config }: ConfigContext): ExpoConfig => ({
+/** @type {import('expo/config').ConfigContext} */
+module.exports = ({ config }) => ({
   ...config,
   name: "Recap",
   slug: "recap-app",
-  version: "1.0.0",
+  version: "1.0.1",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "recapapp",
@@ -26,7 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     supportsTablet: false,
     bundleIdentifier: "com.recapsocial.app",
-    buildNumber: "5",
+    buildNumber: "7",
     infoPlist: {
       NSCameraUsageDescription:
         "The app uses your camera to take photos that are added to your personal monthly recap, which is revealed to you at the end of each month.",
@@ -64,6 +63,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     "expo-localization",
+    "@react-native-community/datetimepicker",
   ],
   experiments: {
     typedRoutes: true,

@@ -1,11 +1,6 @@
 import { Colors } from "@/constants/colors";
 import { Camera } from "phosphor-react-native";
-import {
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 type Props = {
   onRequestPermission: () => void;
@@ -16,16 +11,13 @@ export default function CameraPermissionView({
 }: Readonly<Props>) {
   return (
     <View style={styles.container}>
-      <Camera size={64} color={Colors.text.dark} weight="regular" />
-      <Text style={styles.title}>Camera Access Required</Text>
+      <Camera size={64} color={Colors.text.primary} weight="regular" />
+      <Text style={styles.title}>Allow Camera Access</Text>
       <Text style={styles.text}>
-        We need camera access to take photos for your recap.
+        To capture moments for your recap, Recap needs access to your camera.
       </Text>
-      <TouchableOpacity
-        style={styles.button}
-        onPress={onRequestPermission}
-      >
-        <Text style={styles.buttonText}>Continue</Text>
+      <TouchableOpacity style={styles.button} onPress={onRequestPermission}>
+        <Text style={styles.buttonText}>Allow Camera</Text>
       </TouchableOpacity>
     </View>
   );
@@ -41,9 +33,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 22,
-    fontWeight: "700",
+    fontWeight: "500",
     color: Colors.text.primary,
-    fontFamily: "InstrumentSerif_400Regular_Italic",
     marginTop: 8,
   },
   text: {

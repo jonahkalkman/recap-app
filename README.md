@@ -2,6 +2,13 @@
 
 **Shoot now, Recap later.** Recap is a mobile app for collecting photos during an event or a period of time and looking back at them together afterwards. You start a recap, take photos while it is open, and find it under Past once it has closed.
 
+<p align="center">
+  <img src="docs/screenshots/login.png" width="24%" alt="Login screen with Apple and Google sign-in" />
+  <img src="docs/screenshots/home.png" width="24%" alt="Home screen with an open recap" />
+  <img src="docs/screenshots/start-recap.png" width="24%" alt="Choosing how long a new recap stays open" />
+  <img src="docs/screenshots/friend.png" width="24%" alt="A friend's past recaps" />
+</p>
+
 ## Features
 
 - **Recaps:** start a recap that stays open for an hour up to a week, with up to 10 photos each

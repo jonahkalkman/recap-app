@@ -64,6 +64,7 @@ module.exports = ({ config }) => ({
     ],
     "expo-localization",
     "@react-native-community/datetimepicker",
+    "./plugins/with-min-pod-deployment-target",
   ],
   experiments: {
     typedRoutes: true,
